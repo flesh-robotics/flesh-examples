@@ -57,7 +57,9 @@ same terminal, also load this workspace for the current terminal with
 current workspace as the target and the active `flesh` workspace as the
 underlay). Each terminal has its own workspace list.
 
-See each example's README and the core repository's `docs/USER_GUIDE.md`.
+See each example's README, the core repository's
+`docs/USER_GUIDE.md`/`docs/ARCHITECTURE.md`, and the `flesh` CLI reference in
+`flesh-tools/docs/CLI_REFERENCE.md`.
 
 ## CI
 
