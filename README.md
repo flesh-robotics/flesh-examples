@@ -60,6 +60,7 @@ flesh launch list talker_listener
 flesh launch talker_listener talker_listener --arg rate_hz=10
 # in another terminal while it runs:
 flesh param get talker rate_hz
+flesh param set talker rate_hz 10
 flesh param list talker
 flesh param dump talker
 ```
@@ -95,8 +96,8 @@ See each example's README, the core repository's
 `.github/workflows/ci.yml` installs Blood 0.0.28, checks out the core `flesh`
 repository and `flesh-tools`, loads the core with `flesh workspace add`, and
 runs `flesh check`, `flesh build`, the benchmark unit tests, a live
-`talker_listener` introspection smoke test, a `flesh launch`/`flesh param`
-smoke test, and an `add_two_ints` service client/CLI smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
+`talker_listener` introspection smoke test, a `flesh launch`/`flesh param` smoke test (including live `param set`), and an
+`add_two_ints` service client/CLI smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
 For private dependency repos, set a repository secret `FLESH_REPO_TOKEN` in
 `flesh-examples` with read access to both `flesh-robotics/flesh` and
 `flesh-robotics/flesh-tools`. A fine-grained PAT needs **Repository access**

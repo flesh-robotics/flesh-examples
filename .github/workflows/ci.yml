@@ -156,6 +156,11 @@ jobs:
           grep -q rate_hz <<<"$params"
           grep -q u64 <<<"$params"
 
+          flesh param set talker rate_hz 7 --timeout-ms 2000
+          value="$(flesh param get talker rate_hz --timeout-ms 2000)"
+          echo "rate_hz_after_set=$value"
+          test "$value" = "7"
+
           kill "$launcher" 2>/dev/null || true
           wait "$launcher" 2>/dev/null || true
           grep -q "^\[talker\]" "$RUNNER_TEMP/launch.log"
