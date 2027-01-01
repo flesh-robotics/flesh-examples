@@ -1,0 +1,62 @@
+/// AddTwoInts client: discovers a server, calls `add_two_ints` with (2, 3), and prints the sum.
+namespace add_two_ints.client
+
+priv fn print_line(s: str) needs { std.sys.Stdio } {
+    let _ = try {
+        std.sys.Stdio.write_out(s)?
+    } catch {
+        _ => {}
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
+    provide { flesh.FleshShm } {
+        let node: flesh.Node = try {
+            flesh.Node.open("add_two_ints_client")?
+        } catch {
+            _ => {
+                print_line("add_two_ints client: could not open ports\n")
+                return 1u8
+            },
+        }
+        let client: flesh.ServiceClient<add_two_ints.AddTwoIntsRequest, add_two_ints.AddTwoIntsResponse> = try {
+            node.create_service_client<add_two_ints.AddTwoIntsRequest, add_two_ints.AddTwoIntsResponse>("add_two_ints")?
+        } catch {
+            err => {
+                let _ = err
+                node.release()
+                print_line("add_two_ints client: could not create service client\n")
+                return 1u8
+            },
+        }
+        let run: flesh.RunningNode = try {
+            node.start()?
+        } catch {
+            _ => {
+                client.release()
+                print_line("add_two_ints client: could not start node\n")
+                return 1u8
+            },
+        }
+        if !client.wait_for_service(5000u64) {
+            print_line("add_two_ints client: no server found\n")
+            client.release()
+            run.stop()
+            return 1u8
+        }
+        let response: add_two_ints.AddTwoIntsResponse = try {
+            client.call(add_two_ints.AddTwoIntsRequest { a: 2i64, b: 3i64 }, 2000u64)?
+        } catch {
+            err => {
+                print_line("add_two_ints client: call failed: $err\n")
+                client.release()
+                run.stop()
+                return 1u8
+            },
+        }
+        print_line("sum: ${response.sum}\n")
+        client.release()
+        run.stop()
+        0u8
+    }
+}

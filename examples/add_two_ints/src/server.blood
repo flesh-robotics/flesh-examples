@@ -1,0 +1,60 @@
+/// AddTwoInts server: advertises the `add_two_ints` service until interrupted.
+namespace add_two_ints.server
+
+priv fn print_line(s: str) needs { std.sys.Stdio } {
+    let _ = try {
+        std.sys.Stdio.write_out(s)?
+    } catch {
+        _ => {}
+    }
+}
+
+priv struct AddHandler {}
+
+impl flesh.ServiceHandler<add_two_ints.AddTwoIntsRequest, add_two_ints.AddTwoIntsResponse> for AddHandler {
+    fn handle(move req: add_two_ints.AddTwoIntsRequest) -> add_two_ints.AddTwoIntsResponse {
+        add_two_ints.AddTwoIntsResponse { sum: req.a + req.b }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
+    provide { flesh.FleshShm } {
+        let node: flesh.Node = try {
+            flesh.Node.open("add_two_ints_server")?
+        } catch {
+            _ => {
+                print_line("add_two_ints server: could not open ports\n")
+                return 1u8
+            },
+        }
+        let advertised: bool = try {
+            node.advertise_service<add_two_ints.AddTwoIntsRequest, add_two_ints.AddTwoIntsResponse, AddHandler>("add_two_ints")?
+            true
+        } catch {
+            err => {
+                let _ = err
+                node.release()
+                print_line("add_two_ints server: could not advertise 'add_two_ints'\n")
+                return 1u8
+            },
+        }
+        if !advertised {
+            node.release()
+            return 1u8
+        }
+        let run: flesh.RunningNode = try {
+            node.start()?
+        } catch {
+            _ => {
+                print_line("add_two_ints server: could not start node\n")
+                return 1u8
+            },
+        }
+        defer run.stop()
+        print_line("add_two_ints server: serving 'add_two_ints'\n")
+        while true {
+            std.time.sleep(std.time.millis(100))
+        }
+        0u8
+    }
+}

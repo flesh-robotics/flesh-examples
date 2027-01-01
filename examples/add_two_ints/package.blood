@@ -1,0 +1,5 @@
+Package {
+    name: "add_two_ints"
+    src: "."
+    deps: [Dep { name: "flesh", caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true }]
+}

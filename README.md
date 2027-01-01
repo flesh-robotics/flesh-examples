@@ -39,6 +39,8 @@ and builds:
 | Entry | Output |
 | --- | --- |
 | `minimal_node.main` | `examples/minimal_node/build/minimal_node` |
+| `add_two_ints.server.main` | `examples/add_two_ints/build/server` |
+| `add_two_ints.client.main` | `examples/add_two_ints/build/client` |
 | `talker_listener.listener.main` | `examples/talker_listener/build/listener` |
 | `talker_listener.talker.main` | `examples/talker_listener/build/talker` |
 | `two_robot.main` | `examples/two_robot/build/two_robot` |
@@ -62,6 +64,16 @@ flesh param list talker
 flesh param dump talker
 ```
 
+Run the request/reply service example and inspect it with the CLI:
+
+```sh
+./examples/add_two_ints/build/server
+./examples/add_two_ints/build/client
+flesh service list
+flesh service type add_two_ints
+flesh service call add_two_ints add_two_ints.AddTwoInts '{"a": 4, "b": 6}'
+```
+
 Launch files live in each package's `launch/*.yaml` directory. Launch
 arguments (`--arg name=value`) substitute `${name}` placeholders in node
 arguments, env values and string parameters. Nodes declare typed parameters
@@ -83,8 +95,8 @@ See each example's README, the core repository's
 `.github/workflows/ci.yml` installs Blood 0.0.28, checks out the core `flesh`
 repository and `flesh-tools`, loads the core with `flesh workspace add`, and
 runs `flesh check`, `flesh build`, the benchmark unit tests, a live
-`talker_listener` introspection smoke test, and a `flesh launch`/`flesh param`
-smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
+`talker_listener` introspection smoke test, a `flesh launch`/`flesh param`
+smoke test, and an `add_two_ints` service client/CLI smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
 For private dependency repos, set a repository secret `FLESH_REPO_TOKEN` in
 `flesh-examples` with read access to both `flesh-robotics/flesh` and
 `flesh-robotics/flesh-tools`. A fine-grained PAT needs **Repository access**

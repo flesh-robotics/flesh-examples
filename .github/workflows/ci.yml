@@ -160,3 +160,34 @@ jobs:
           wait "$launcher" 2>/dev/null || true
           grep -q "^\[talker\]" "$RUNNER_TEMP/launch.log"
           grep -q "^\[listener\]" "$RUNNER_TEMP/launch.log"
+
+      - name: Smoke test services example
+        run: |
+          set -euo pipefail
+          FLESH_ROBOT_ID=201 FLESH_CONTROL_PORT=17860 FLESH_BULK_PORT=17861 \
+            timeout 20 ./examples/add_two_ints/build/server \
+            > "$RUNNER_TEMP/service_server.log" 2>&1 &
+          server=$!
+          trap 'kill "$server" 2>/dev/null || true' EXIT
+          sleep 1
+
+          client_out="$(FLESH_ROBOT_ID=202 FLESH_CONTROL_PORT=17862 FLESH_BULK_PORT=17863 \
+            timeout 12 ./examples/add_two_ints/build/client)"
+          echo "$client_out"
+          grep -q "sum: 5" <<<"$client_out"
+
+          services="$(flesh service list --timeout-ms 2000)"
+          echo "$services"
+          grep -q add_two_ints <<<"$services"
+          grep -q "add_two_ints.AddTwoInts" <<<"$services"
+
+          type_out="$(flesh service type add_two_ints --timeout-ms 2000)"
+          test "$type_out" = "add_two_ints.AddTwoInts"
+
+          call_out="$(flesh service call add_two_ints add_two_ints.AddTwoInts '{"a": 4, "b": 6}' --timeout-ms 3000)"
+          echo "$call_out"
+          grep -q "sum: 10" <<<"$call_out"
+
+          kill "$server" 2>/dev/null || true
+          wait "$server" 2>/dev/null || true
+          trap - EXIT
