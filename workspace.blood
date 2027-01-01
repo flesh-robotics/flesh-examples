@@ -1,7 +1,7 @@
 Workspace {
     members: [
         "examples/add_two_ints",
-        "examples/countdown_action",
+        "examples/fibonacci_action",
         "examples/talker_listener",
         "bench/acceptance/flesh_workload",
     ]

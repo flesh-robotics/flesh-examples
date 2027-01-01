@@ -212,29 +212,29 @@ jobs:
         run: |
           set -euo pipefail
           FLESH_ROBOT_ID=301 FLESH_CONTROL_PORT=17870 FLESH_BULK_PORT=17871 \
-            timeout 20 ./examples/countdown_action/build/server \
+            timeout 20 ./examples/fibonacci_action/build/server \
             > "$RUNNER_TEMP/action_server.log" 2>&1 &
           server=$!
           trap 'kill "$server" 2>/dev/null || true' EXIT
           sleep 1
 
           client_out="$(FLESH_ROBOT_ID=302 FLESH_CONTROL_PORT=17872 FLESH_BULK_PORT=17873 \
-            timeout 12 ./examples/countdown_action/build/client)"
+            timeout 12 ./examples/fibonacci_action/build/client)"
           echo "$client_out"
-          grep -q "feedback: 3" <<<"$client_out"
-          grep -q "final: 3" <<<"$client_out"
+          grep -q "feedback: index=6 value=8" <<<"$client_out"
+          grep -q "final: 8" <<<"$client_out"
 
           actions="$(flesh action list --timeout-ms 2000)"
           echo "$actions"
-          grep -q countdown <<<"$actions"
-          grep -q "countdown_action.Countdown" <<<"$actions"
-          grep -q "goals=" <<<"$(flesh action info countdown --timeout-ms 2000)"
+          grep -q fibonacci <<<"$actions"
+          grep -q "fibonacci_action.Fibonacci" <<<"$actions"
+          grep -q "goals=" <<<"$(flesh action info fibonacci --timeout-ms 2000)"
 
-          action_out="$(flesh action call countdown countdown_action.Countdown '{"count": 4}' --timeout-ms 3000)"
+          action_out="$(flesh action call fibonacci fibonacci_action.Fibonacci '{"order": 8}' --timeout-ms 3000)"
           echo "$action_out"
           grep -q "feedback:" <<<"$action_out"
           grep -q "status: Succeeded" <<<"$action_out"
-          grep -q "final: 4" <<<"$action_out"
+          grep -q "final: 21" <<<"$action_out"
 
           kill "$server" 2>/dev/null || true
           wait "$server" 2>/dev/null || true

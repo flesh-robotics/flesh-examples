@@ -1,5 +1,5 @@
-/// Countdown action client: sends goal count=3 and prints feedback and result.
-namespace countdown_action.client
+/// Fibonacci action client: sends goal order=6 and prints feedback and result.
+namespace fibonacci_action.client
 
 priv fn print_line(s: str) needs { std.sys.Stdio } {
     let _ = try {
@@ -12,24 +12,24 @@ priv fn print_line(s: str) needs { std.sys.Stdio } {
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
     provide { flesh.FleshShm } {
         let node: flesh.Node = try {
-            flesh.Node.open("countdown_action_client")?
+            flesh.Node.open("fibonacci_action_client")?
         } catch {
             _ => {
-                print_line("countdown_action client: could not open ports\n")
+                print_line("fibonacci_action client: could not open ports\n")
                 return 1u8
             },
         }
-        let client: flesh.ActionClient<countdown_action.CountdownGoal, countdown_action.CountdownResult, countdown_action.CountdownFeedback> = try {
+        let client: flesh.ActionClient<fibonacci_action.FibonacciGoal, fibonacci_action.FibonacciResult, fibonacci_action.FibonacciFeedback> = try {
             node.create_action_client<
-                countdown_action.CountdownGoal,
-                countdown_action.CountdownResult,
-                countdown_action.CountdownFeedback,
-            >("countdown")?
+                fibonacci_action.FibonacciGoal,
+                fibonacci_action.FibonacciResult,
+                fibonacci_action.FibonacciFeedback,
+            >("fibonacci")?
         } catch {
             err => {
                 let _ = err
                 node.release()
-                print_line("countdown_action client: could not create action client\n")
+                print_line("fibonacci_action client: could not create action client\n")
                 return 1u8
             },
         }
@@ -38,21 +38,21 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
         } catch {
             _ => {
                 client.release()
-                print_line("countdown_action client: could not start node\n")
+                print_line("fibonacci_action client: could not start node\n")
                 return 1u8
             },
         }
         if !client.wait_for_action(5000u64) {
-            print_line("countdown_action client: no server found\n")
+            print_line("fibonacci_action client: no server found\n")
             client.release()
             run.stop()
             return 1u8
         }
         let call = try {
-            client.call(countdown_action.CountdownGoal { count: 3u64 }, 3000u64)?
+            client.call(fibonacci_action.FibonacciGoal { order: 6u64 }, 3000u64)?
         } catch {
             err => {
-                print_line("countdown_action client: call failed: ${err}\n")
+                print_line("fibonacci_action client: call failed: ${err}\n")
                 client.release()
                 run.stop()
                 return 1u8
@@ -60,11 +60,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
         }
         let i: u64 = 0u64
         while i < call.feedbacks.len() {
-            print_line("feedback: ${call.feedbacks[i].remaining}\n")
+            let fb = call.feedbacks[i]
+            print_line("feedback: index=${fb.index} value=${fb.value}\n")
             i += 1u64
         }
         print_line("status: ${call.outcome.status}\n")
-        print_line("final: ${call.outcome.result.final}\n")
+        print_line("final: ${call.outcome.result.value}\n")
         client.release()
         run.stop()
         0u8

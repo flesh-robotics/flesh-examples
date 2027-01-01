@@ -1,6 +1,6 @@
 # Flesh Examples
 
-Basic example nodes (`talker_listener`, `add_two_ints`, and `countdown_action`) and the ROS 2 acceptance benchmark for Flesh.
+Basic example nodes (`talker_listener`, `add_two_ints`, and `fibonacci_action`) and the ROS 2 acceptance benchmark for Flesh.
 
 ## Requirements
 
@@ -42,8 +42,8 @@ and builds the basic examples plus the benchmark workload:
 | `add_two_ints.client.main` | `examples/add_two_ints/build/client` |
 | `talker_listener.listener.main` | `examples/talker_listener/build/listener` |
 | `talker_listener.talker.main` | `examples/talker_listener/build/talker` |
-| `countdown_action.server.main` | `examples/countdown_action/build/server` |
-| `countdown_action.client.main` | `examples/countdown_action/build/client` |
+| `fibonacci_action.server.main` | `examples/fibonacci_action/build/server` |
+| `fibonacci_action.client.main` | `examples/fibonacci_action/build/client` |
 | `bench_flesh.main` | `bench/acceptance/flesh_workload/build/bench_flesh` |
 
 Run one example with the `flesh` CLI (ROS 2-style package/node syntax):
@@ -78,11 +78,11 @@ flesh service call add_two_ints add_two_ints.AddTwoInts '{"a": 4, "b": 6}'
 Run the basic action example and inspect/stream feedback with the CLI:
 
 ```sh
-./examples/countdown_action/build/server
-./examples/countdown_action/build/client
+./examples/fibonacci_action/build/server
+./examples/fibonacci_action/build/client
 flesh action list
-flesh action info countdown
-flesh action call countdown countdown_action.Countdown '{"count": 4}'
+flesh action info fibonacci
+flesh action call fibonacci fibonacci_action.Fibonacci '{"order": 8}'
 ```
 
 Launch files live in each package's `launch/*.yaml` directory. Launch

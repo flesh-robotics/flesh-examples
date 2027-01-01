@@ -1,0 +1,97 @@
+/// Fibonacci action server: streams each Fibonacci value as feedback.
+namespace fibonacci_action.server
+
+priv fn print_line(s: str) needs { std.sys.Stdio } {
+    let _ = try {
+        std.sys.Stdio.write_out(s)?
+    } catch {
+        _ => {}
+    }
+}
+
+priv struct FibonacciHandler {}
+
+impl flesh.ActionHandler<fibonacci_action.FibonacciGoal, fibonacci_action.FibonacciResult, fibonacci_action.FibonacciFeedback> for FibonacciHandler {
+    fn handle(
+        move goal: fibonacci_action.FibonacciGoal,
+        ctx: flesh.ActionContext<fibonacci_action.FibonacciFeedback>,
+    ) -> flesh.ActionResult<fibonacci_action.FibonacciResult> {
+        let a: u64 = 0u64
+        let b: u64 = 1u64
+        let index: u64 = 0u64
+        let last: u64 = 0u64
+        let running = true
+        while running && index <= goal.order {
+            if ctx.cancelled() {
+                return flesh.ActionResult {
+                    status: flesh.ActionStatus.Canceled,
+                    result: fibonacci_action.FibonacciResult { value: last },
+                }
+            }
+            last = a
+            ctx.send_feedback(fibonacci_action.FibonacciFeedback {
+                index,
+                value: a,
+            })
+            let next = a + b
+            a = b
+            b = next
+            if index == goal.order {
+                running = false
+            } else {
+                index += 1u64
+            }
+        }
+        flesh.ActionResult {
+            status: flesh.ActionStatus.Succeeded,
+            result: fibonacci_action.FibonacciResult { value: last },
+        }
+    }
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
+    provide { flesh.FleshShm } {
+        let node: flesh.Node = try {
+            flesh.Node.open("fibonacci_action_server")?
+        } catch {
+            _ => {
+                print_line("fibonacci_action server: could not open ports\n")
+                return 1u8
+            },
+        }
+        let advertised: bool = try {
+            node.advertise_action<
+                fibonacci_action.FibonacciGoal,
+                fibonacci_action.FibonacciResult,
+                fibonacci_action.FibonacciFeedback,
+                FibonacciHandler,
+            >("fibonacci")?
+            true
+        } catch {
+            err => {
+                let _ = err
+                node.release()
+                print_line("fibonacci_action server: could not advertise 'fibonacci'\n")
+                return 1u8
+            },
+        }
+        if !advertised {
+            node.release()
+            return 1u8
+        }
+        let run: flesh.RunningNode = try {
+            node.start()?
+        } catch {
+            _ => {
+                print_line("fibonacci_action server: could not start node\n")
+                return 1u8
+            },
+        }
+        defer run.stop()
+        print_line("fibonacci_action server: serving 'fibonacci'\n")
+        while true {
+            std.time.sleep(std.time.millis(100))
+        }
+        0u8
+    }
+}

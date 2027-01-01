@@ -1,5 +1,5 @@
 Package {
-    name: "countdown_action"
+    name: "fibonacci_action"
     src: "."
     deps: [Dep { name: "flesh", caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true }]
 }
