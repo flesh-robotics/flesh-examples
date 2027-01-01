@@ -1,0 +1,102 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  examples:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    env:
+      # Read access to the private flesh and flesh-tools repositories.
+      # Add a FLESH_REPO_TOKEN repository secret (or make the repos public).
+      REPO_TOKEN: ${{ secrets.FLESH_REPO_TOKEN || github.token }}
+    steps:
+      - name: Check out examples
+        uses: actions/checkout@v4
+        with:
+          submodules: false
+
+      - name: Check out tools
+        uses: actions/checkout@v4
+        with:
+          repository: flesh-robotics/flesh-tools
+          token: ${{ env.REPO_TOKEN }}
+          path: .ci/flesh-tools
+
+      - name: Check out core submodule
+        run: |
+          git config --local url."https://x-access-token:${REPO_TOKEN}@github.com/".insteadOf "git@github.com:"
+          git submodule update --init --recursive
+
+      - name: Install Clang
+        run: |
+          if ! command -v clang >/dev/null 2>&1; then
+            sudo apt-get update
+            sudo apt-get install -y clang
+          fi
+          clang --version | head -n 1
+
+      - name: Install Blood 0.0.28
+        run: |
+          curl -fsSL https://blood-lang.org/install.sh | sh -s -- --version 0.0.28
+          echo "$HOME/.blood/bin" >> "$GITHUB_PATH"
+
+      - name: Build flesh CLI
+        working-directory: .ci/flesh-tools
+        run: |
+          mkdir -p "$RUNNER_TEMP/bin"
+          blood build flesh.main -o "$RUNNER_TEMP/bin/flesh"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Check examples
+        run: flesh check
+
+      - name: Build examples
+        run: flesh build
+
+      - name: Benchmark unit tests
+        working-directory: bench/acceptance
+        run: python3 -m unittest test_run_acceptance.py
+
+      - name: Smoke test talker/listener and live introspection
+        run: |
+          FLESH_CONTROL_PORT=17765 FLESH_BULK_PORT=17767 \
+            timeout 20 ./examples/talker_listener/build/listener --count 0 \
+            > "$RUNNER_TEMP/listener.log" 2>&1 &
+          listener=$!
+          FLESH_CONTROL_PORT=17764 FLESH_BULK_PORT=17766 \
+            FLESH_PEERS="127.0.0.1:17765:17767" \
+            timeout 20 ./examples/talker_listener/build/talker --count 0 \
+            > "$RUNNER_TEMP/talker.log" 2>&1 &
+          talker=$!
+          trap 'kill "$listener" "$talker" 2>/dev/null || true' EXIT
+          sleep 1
+
+          nodes="$(flesh node list --timeout-ms 1300)"
+          echo "$nodes"
+          grep -q talker <<<"$nodes"
+          grep -q listener <<<"$nodes"
+
+          node_info="$(flesh node info listener --timeout-ms 1300)"
+          echo "$node_info"
+          grep -q "Subscribed topics:" <<<"$node_info"
+          grep -q chatter <<<"$node_info"
+
+          topics="$(flesh topic list --timeout-ms 1300)"
+          echo "$topics"
+          grep -q chatter <<<"$topics"
+          grep -q "talker_listener.HelloMsg" <<<"$topics"
+
+          topic_info="$(flesh topic info chatter --timeout-ms 1300)"
+          echo "$topic_info"
+          grep -q "talker (id=" <<<"$topic_info"
+          grep -q "listener (id=" <<<"$topic_info"
+
+          kill "$listener" "$talker" 2>/dev/null || true
+          wait "$listener" "$talker" 2>/dev/null || true

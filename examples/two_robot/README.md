@@ -9,7 +9,7 @@ camera tensor, burns 5 ms as fake inference, and never runs on the critical
 thread.
 
 The message lives in `messages/DriveCmd.pulse` and is compiled by the Pulse
-compiler (`tools/pulsec`) into `build/generated/drive_cmd.blood`
+compiler (`pulsec` in `flesh-tools`) into `build/generated/drive_cmd.blood`
 (`DriveCmd` + `impl flesh.Message`); the Flesh CLI `flesh` runs it
 automatically and the generated file is ignored by git. Node code contains
 no addresses or ports: it calls `flesh.Node.open("robot-a")` /

@@ -8,7 +8,7 @@ f32 vx
 f32 omega
 ```
 
-The Pulse compiler (`tools/pulsec`) compiles it into
+The Pulse compiler (`pulsec` in `flesh-tools`) compiles it into
 `build/generated/drive_cmd.blood` (`DriveCmd` struct + `impl flesh.Message`
 carrying the schema id); the Flesh CLI (`flesh`) runs that generator
 automatically before building. The generated file is ignored by git. The node code in `src/main.blood` has no addresses or ports: it calls

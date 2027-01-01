@@ -10,7 +10,7 @@ A minimal publisher/subscriber pair, the Flesh equivalent of the ROS 2
   for each message.
 
 The message is defined in `messages/HelloMsg.pulse` and compiled by the Pulse
-compiler (`tools/pulsec`) into `build/generated/hello_msg.blood` (the Flesh
+compiler (`pulsec` in `flesh-tools`) into `build/generated/hello_msg.blood` (the Flesh
 CLI `flesh` does this automatically before building). Both programs call
 `flesh.Node.open("talker")` / `flesh.Node.open("listener")`; addresses, ports
 and peers come from `FLESH_*` environment variables, not from code.
