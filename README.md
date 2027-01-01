@@ -1,6 +1,6 @@
 # Flesh Examples
 
-Basic example nodes (`talker_listener` and `add_two_ints`) and the ROS 2 acceptance benchmark for Flesh.
+Basic example nodes (`talker_listener`, `add_two_ints`, and `countdown_action`) and the ROS 2 acceptance benchmark for Flesh.
 
 ## Requirements
 
@@ -34,7 +34,7 @@ flesh build
 ```
 
 This regenerates message code into each package's `build/generated/`
-and builds the two basic examples plus the benchmark workload:
+and builds the basic examples plus the benchmark workload:
 
 | Entry | Output |
 | --- | --- |
@@ -42,6 +42,8 @@ and builds the two basic examples plus the benchmark workload:
 | `add_two_ints.client.main` | `examples/add_two_ints/build/client` |
 | `talker_listener.listener.main` | `examples/talker_listener/build/listener` |
 | `talker_listener.talker.main` | `examples/talker_listener/build/talker` |
+| `countdown_action.server.main` | `examples/countdown_action/build/server` |
+| `countdown_action.client.main` | `examples/countdown_action/build/client` |
 | `bench_flesh.main` | `bench/acceptance/flesh_workload/build/bench_flesh` |
 
 Run one example with the `flesh` CLI (ROS 2-style package/node syntax):
@@ -71,6 +73,16 @@ Run the request/reply service example and inspect it with the CLI:
 flesh service list
 flesh service type add_two_ints
 flesh service call add_two_ints add_two_ints.AddTwoInts '{"a": 4, "b": 6}'
+```
+
+Run the basic action example and inspect/stream feedback with the CLI:
+
+```sh
+./examples/countdown_action/build/server
+./examples/countdown_action/build/client
+flesh action list
+flesh action info countdown
+flesh action call countdown countdown_action.Countdown '{"count": 4}'
 ```
 
 Launch files live in each package's `launch/*.yaml` directory. Launch
