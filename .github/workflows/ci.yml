@@ -219,10 +219,10 @@ jobs:
           sleep 1
 
           client_out="$(FLESH_ROBOT_ID=302 FLESH_CONTROL_PORT=17872 FLESH_BULK_PORT=17873 \
-            timeout 12 ./examples/fibonacci_action/build/client)"
+            FLESH_PARAMS='{"n": 8}' timeout 12 ./examples/fibonacci_action/build/client)"
           echo "$client_out"
-          grep -q "feedback: index=6 value=8" <<<"$client_out"
-          grep -q "final: 8" <<<"$client_out"
+          grep -q "feedback: index=8 value=21" <<<"$client_out"
+          grep -q "final: 21" <<<"$client_out"
 
           actions="$(flesh action list --timeout-ms 2000)"
           echo "$actions"

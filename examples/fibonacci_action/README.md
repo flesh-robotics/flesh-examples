@@ -14,8 +14,9 @@ u64 value
 `msgc` generates `FibonacciGoal`, `FibonacciResult`, and `FibonacciFeedback`
 with message schema ids and a `flesh.Action` implementation. The server
 advertises the `fibonacci` action, streams `(index, value)` feedback for each
-Fibonacci number up to `order`, and returns the final value. The client sends
-goal `order: 6` and prints feedback plus the final value (`8`).
+Fibonacci number up to `order`, and returns the final value. The client
+declares a `u64` parameter `n` (default `6`), uses it as the goal `order`, and
+prints feedback plus the final value (`8` by default).
 
 From the repository root (with the core checkout loaded via
 `flesh workspace add ../flesh`):
@@ -27,4 +28,7 @@ flesh build
 flesh action list
 flesh action info fibonacci
 flesh action call fibonacci fibonacci_action.Fibonacci '{"order": 8}'
+
+# override the client's n parameter (default 6)
+flesh run --param n=10 fibonacci_action client
 ```

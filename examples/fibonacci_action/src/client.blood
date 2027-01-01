@@ -19,6 +19,16 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
                 return 1u8
             },
         }
+        let order: u64 = try {
+            node.param_u64("n", 6u64)?
+        } catch {
+            err => {
+                let _ = err
+                node.release()
+                print_line("fibonacci_action client: invalid parameter n\n")
+                return 1u8
+            },
+        }
         let client: flesh.ActionClient<fibonacci_action.FibonacciGoal, fibonacci_action.FibonacciResult, fibonacci_action.FibonacciFeedback> = try {
             node.create_action_client<
                 fibonacci_action.FibonacciGoal,
@@ -49,7 +59,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             return 1u8
         }
         let call = try {
-            client.call(fibonacci_action.FibonacciGoal { order: 6u64 }, 3000u64)?
+            client.call(fibonacci_action.FibonacciGoal { order }, 3000u64)?
         } catch {
             err => {
                 print_line("fibonacci_action client: call failed: ${err}\n")
