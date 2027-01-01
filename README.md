@@ -48,8 +48,25 @@ Run one example with the `flesh` CLI (ROS 2-style package/node syntax):
 
 ```sh
 flesh run talker_listener listener
-flesh run talker_listener talker
+flesh run --param rate_hz=10 talker_listener talker
 ```
+
+Or launch a multi-node YAML file and inspect live node parameters:
+
+```sh
+flesh launch list talker_listener
+flesh launch talker_listener talker_listener --arg rate_hz=10
+# in another terminal while it runs:
+flesh param get talker rate_hz
+flesh param list talker
+flesh param dump talker
+```
+
+Launch files live in each package's `launch/*.yaml` directory. Launch
+arguments (`--arg name=value`) substitute `${name}` placeholders in node
+arguments, env values and string parameters. Nodes declare typed parameters
+with defaults and can override them from launch `params` or `flesh run
+--param`; the talker example declares `rate_hz`.
 
 To launch these from any directory, or keep several workspaces loaded in the
 same terminal, also load this workspace for the current terminal with
@@ -65,8 +82,9 @@ See each example's README, the core repository's
 
 `.github/workflows/ci.yml` installs Blood 0.0.28, checks out the core `flesh`
 repository and `flesh-tools`, loads the core with `flesh workspace add`, and
-runs `flesh check`, `flesh build`, the benchmark unit tests and a live
-`talker_listener` introspection smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
+runs `flesh check`, `flesh build`, the benchmark unit tests, a live
+`talker_listener` introspection smoke test, and a `flesh launch`/`flesh param`
+smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
 For private dependency repos, set a repository secret `FLESH_REPO_TOKEN` in
 `flesh-examples` with read access to both `flesh-robotics/flesh` and
 `flesh-robotics/flesh-tools`. A fine-grained PAT needs **Repository access**

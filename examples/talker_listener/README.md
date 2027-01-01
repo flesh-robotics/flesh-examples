@@ -4,16 +4,17 @@ A minimal publisher/subscriber pair, the Flesh equivalent of the ROS 2
 `demo_nodes_cpp` talker/listener tutorial.
 
 - **talker**: publishes `HelloMsg { seq, data }` with data `"Hello World: N"`
-  on the topic `chatter` every 500 ms and prints
-  `Publishing: 'Hello World: N'`.
+  on the topic `chatter` at `rate_hz` (u64 startup parameter, default 2 Hz —
+  every 500 ms) and prints `Publishing: 'Hello World: N'`.
 - **listener**: subscribes to `chatter` and prints `I heard: Hello World: N`
   for each message.
 
 The message is defined in `messages/HelloMsg.pulse` and compiled by the Pulse
 compiler (`pulsec` in `flesh-tools`) into `build/generated/hello_msg.blood` (the Flesh
 CLI `flesh` does this automatically before building). Both programs call
-`flesh.Node.open("talker")` / `flesh.Node.open("listener")`; addresses, ports
-and peers come from `FLESH_*` environment variables, not from code.
+`flesh.Node.open("talker")` / `flesh.Node.open("listener")`; addresses, ports,
+peers and startup parameters come from `FLESH_*` environment variables (or the
+Flesh CLI wrapper), not from code.
 
 ## Build
 
@@ -29,6 +30,36 @@ flesh build examples/talker_listener
 
 Both programs are built into `examples/talker_listener/build/listener` and
 `examples/talker_listener/build/talker`.
+
+## Launch file and parameters
+
+`launch/talker_listener.yaml` starts both nodes with static loopback ports,
+the talker pointed at the listener, and the talker's `rate_hz` parameter set
+from the launch argument `rate_hz` (default 4). `count` is also a launch
+argument (default 0 = run until Ctrl-C):
+
+```sh
+# from the repository root, with the core flesh workspace loaded
+flesh workspace add <path-to-flesh>
+flesh launch list talker_listener
+flesh launch talker_listener talker_listener
+flesh launch talker_listener talker_listener --arg rate_hz=10 --arg count=20
+```
+
+`flesh launch` prefixes each child's output with its node name and stops all
+children together on Ctrl-C or when a child fails. While the nodes run, the
+talker's declared parameter is visible over live discovery:
+
+```sh
+flesh param get talker rate_hz
+flesh param list talker
+flesh param dump talker
+```
+
+Parameters can also be passed to a single node with
+`flesh run --param rate_hz=10 talker_listener talker`; launch `params` values
+override inherited and node-env `FLESH_PARAMS`, which override inherited
+values. See the core `docs/USER_GUIDE.md` and `flesh-tools/docs/CLI_REFERENCE.md`.
 
 ## Two-terminal walkthrough (no configuration)
 
@@ -101,12 +132,15 @@ the return path). `FLESH_PEERS` supports several entries separated by `;`.
 | --- | --- |
 | `messages/HelloMsg.pulse` | message definition (`u64 seq`, `string data`) |
 | `build/generated/hello_msg.blood` | generated struct + `flesh.Message` impl (ignored, rebuilt) |
+| `launch/talker_listener.yaml` | declarative launch file for both nodes |
 | `src/chatter.blood` | topic name constant |
 | `src/talker.blood` | publisher program (`talker_listener.talker.main`) |
 | `src/listener.blood` | subscriber program (`talker_listener.listener.main`) |
 
 CLI: `talker [--count N]`, `listener [--count N]` (`0` = run until
-interrupted). Environment (all optional): `FLESH_ROBOT_ID` (default hash of
-node name), `FLESH_CONTROL_PORT` / `FLESH_BULK_PORT` (default derived from
-the node name), `FLESH_DISCOVERY_PORT` (default 7401, `0` disables),
-`FLESH_PEERS` (default empty). See `docs/USER_GUIDE.md`.
+interrupted). Talker parameter: `rate_hz` (`u64`, default 2). Environment (all
+optional): `FLESH_ROBOT_ID` (default hash of node name),
+`FLESH_CONTROL_PORT` / `FLESH_BULK_PORT` (default derived from the node name),
+`FLESH_DISCOVERY_PORT` (default 7401, `0` disables), `FLESH_PEERS` (default
+empty), `FLESH_PARAMS` (JSON parameter overrides, normally set by
+`flesh run --param` or `flesh launch`). See `docs/USER_GUIDE.md`.

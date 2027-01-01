@@ -13,8 +13,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     env:
-      # Read access to the private flesh and flesh-tools repositories.
-      # Add a FLESH_REPO_TOKEN repository secret (or make the repos public).
+      # Optional read token for private dependency repos; public repos need none.
+      # Set FLESH_REPO_TOKEN only if flesh or flesh-tools is private.
       REPO_TOKEN: ${{ secrets.FLESH_REPO_TOKEN || github.token }}
     steps:
       - name: Check out examples
@@ -124,3 +124,39 @@ jobs:
 
           kill "$listener" "$talker" 2>/dev/null || true
           wait "$listener" "$talker" 2>/dev/null || true
+
+      - name: Smoke test launch files and parameters
+        run: |
+          set -euo pipefail
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh" >/dev/null
+          listed="$(flesh launch list talker_listener)"
+          echo "$listed"
+          grep -q "talker_listener.yaml" <<<"$listed"
+
+          flesh launch talker_listener talker_listener --arg rate_hz=5 \
+            > "$RUNNER_TEMP/launch.log" 2>&1 &
+          launcher=$!
+          trap 'kill "$launcher" 2>/dev/null || true' EXIT
+
+          found=0
+          value=""
+          for _ in $(seq 1 20); do
+            if value="$(flesh param get talker rate_hz --timeout-ms 500 2>/dev/null)"; then
+              found=1
+              break
+            fi
+            sleep 0.5
+          done
+          test "$found" = "1"
+          echo "rate_hz=$value"
+          test "$value" = "5"
+
+          params="$(flesh param dump talker --timeout-ms 1300)"
+          echo "$params"
+          grep -q rate_hz <<<"$params"
+          grep -q u64 <<<"$params"
+
+          kill "$launcher" 2>/dev/null || true
+          wait "$launcher" 2>/dev/null || true
+          grep -q "^\[talker\]" "$RUNNER_TEMP/launch.log"
+          grep -q "^\[listener\]" "$RUNNER_TEMP/launch.log"
