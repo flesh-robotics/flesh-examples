@@ -65,9 +65,12 @@ See each example's README and the core repository's `docs/USER_GUIDE.md`.
 repository and `flesh-tools`, loads the core with `flesh workspace add`, and
 runs `flesh check`, `flesh build`, the benchmark unit tests and a live
 `talker_listener` introspection smoke test. Because the repositories are
-private, set a repository secret `FLESH_REPO_TOKEN` (read access to
-`flesh-robotics/flesh` and `flesh-robotics/flesh-tools`, or make the repos
-public).
+private, set a repository secret `FLESH_REPO_TOKEN` in `flesh-examples`
+with read access to both `flesh-robotics/flesh` and
+`flesh-robotics/flesh-tools` (or make those repos public). A fine-grained PAT
+needs **Repository access** to both repos and **Contents: Read-only** (with
+its implicit Metadata read). The workflow checks token access before
+checkout and reports the exact repository if access is missing.
 
 ## Benchmark
 

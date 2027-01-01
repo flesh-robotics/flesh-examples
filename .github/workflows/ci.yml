@@ -22,6 +22,19 @@ jobs:
         with:
           submodules: false
 
+      - name: Verify cross-repo token access
+        run: |
+          for repo in flesh flesh-tools; do
+            status="$(curl -sS -o /dev/null -w '%{http_code}' \
+              -H "Authorization: Bearer ${REPO_TOKEN}" \
+              -H "Accept: application/vnd.github+json" \
+              "https://api.github.com/repos/flesh-robotics/${repo}")"
+            if [ "${status}" != "200" ]; then
+              echo "::error::FLESH_REPO_TOKEN cannot read flesh-robotics/${repo} (HTTP ${status}). Set the repository secret to a token with Contents: Read access to both private repositories, or make them public."
+              exit 1
+            fi
+          done
+
       - name: Check out tools
         uses: actions/checkout@v4
         with:
