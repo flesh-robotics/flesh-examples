@@ -11,37 +11,37 @@
 
 | Metric | Flesh | ROS 2 single | ROS 2 multi |
 | --- | ---: | ---: | ---: |
-| Critical received | 500 | 466 | 73 |
-| Critical cycles | 600 | 592 | 189 |
-| Critical wake misses | 0 | 346 | 75 |
-| Critical delivery misses | 0 | 14 | 140 |
+| Critical received | 499 | 412 | 72 |
+| Critical cycles | 600 | 559 | 221 |
+| Critical wake misses | 0 | 453 | 76 |
+| Critical delivery misses | 0 | 86 | 133 |
 | Critical UDP gaps | 0 | 0 | 0 |
 | Critical rejected | 0 | 0 | 0 |
-| Critical transport misses | 0 | 14 | 140 |
-| Critical jitter ns | 288006 | 18082466 | 538419903 |
-| Critical max gap ns | 10635776 | 65683864 | 693324183 |
-| Critical p50 ns | 26230 | 5940607 | 58996418 |
-| Critical p99 ns | 225183 | 13510469 | 703718369 |
-| Critical worst ns | 386829 | 26735894 | 703718369 |
-| Tensor received | 50 | 49 | 35 |
-| Tensor bytes | 61440000 | 60211200 | 43008000 |
-| Tensor p50 ns | 393875 | 4565499 | 50603833 |
-| Tensor p99 ns | 6169072 | 48954532 | 985240375 |
-| Tensor worst ns | 6169072 | 48954532 | 985240375 |
-| Inference processed | 50 | 49 | 35 |
-| Sender critical sent | 500 | 497 | 499 |
+| Critical transport misses | 0 | 86 | 133 |
+| Critical jitter ns | 463111 | 35619325 | 596503859 |
+| Critical max gap ns | 12850931 | 71814370 | 600667756 |
+| Critical p50 ns | 39446 | 5243488 | 80656508 |
+| Critical p99 ns | 565610 | 38296255 | 691042467 |
+| Critical worst ns | 736055 | 44897986 | 691042467 |
+| Tensor received | 50 | 49 | 36 |
+| Tensor bytes | 61440000 | 60211200 | 44236800 |
+| Tensor p50 ns | 705058 | 8041133 | 60300080 |
+| Tensor p99 ns | 25867068 | 59804715 | 927243679 |
+| Tensor worst ns | 25867068 | 59804715 | 927243679 |
+| Inference processed | 50 | 49 | 36 |
+| Sender critical sent | 500 | 480 | 486 |
 | Sender tensor sent | 50 | 49 | 50 |
-| Sender CPU ms | 40.0 | 2240.0 | 2520.0 |
-| Receiver CPU ms | 161270.0 | 4930.0 | 9310.0 |
-| Sender peak RSS MiB | 8.5 | 75.6 | 114.2 |
-| Receiver peak RSS MiB | 8.8 | 78.9 | 90.9 |
-| Receiver wall s | 7.1 | 6.9 | 7.2 |
+| Sender CPU ms | 150.0 | 3180.0 | 3760.0 |
+| Receiver CPU ms | 161360.0 | 6260.0 | 9200.0 |
+| Sender peak RSS MiB | 8.5 | 77.5 | 116.5 |
+| Receiver peak RSS MiB | 8.9 | 79.1 | 90.9 |
+| Receiver wall s | 7.1 | 7.1 | 7.2 |
 
 ## Pass rules
 
-- PASS [1] Flesh critical transport misses == 0 in every trial (max transport misses 0; max wake misses 0)
-- PASS [2] median Flesh critical jitter 288006 ns < ROS 2 single 18082466 ns and < ROS 2 multi 538419903 ns
-- PASS [3] median Flesh tensor p99 6169072 ns < ROS 2 single 48954532 ns and < ROS 2 multi 985240375 ns
+- PASS [1] Flesh critical transport misses == 0 in every trial (max transport misses 0; max wake misses 1)
+- PASS [2] median Flesh critical jitter 463111 ns < ROS 2 single 35619325 ns and < ROS 2 multi 596503859 ns
+- PASS [3] median Flesh tensor p99 25867068 ns < ROS 2 single 59804715 ns and < ROS 2 multi 927243679 ns
 - PASS [4] Flesh critical received > 0 and tensor received > 0 in every trial
 
 Overall: **PASS**
