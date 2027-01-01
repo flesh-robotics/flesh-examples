@@ -80,7 +80,7 @@ Run the basic action example and inspect/stream feedback with the CLI:
 ```sh
 ./examples/fibonacci_action/build/server
 ./examples/fibonacci_action/build/client   # default goal n=6
-FLESH_PARAMS='{"n": 8}' ./examples/fibonacci_action/build/client   # parameterized goal
+flesh run fibonacci_action client --param n=10   # parameterized goal (also accepted before package)
 flesh action list
 flesh action info fibonacci
 flesh action call fibonacci fibonacci_action.Fibonacci '{"order": 8}'
