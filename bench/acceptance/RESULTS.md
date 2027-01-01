@@ -56,3 +56,7 @@ Overall: **PASS**
 - Receiver hogs are `max(1, physical_cores - 1)`, leaving one physical core of headroom for the critical thread and inference worker.
 - Critical wake misses (`DeadlineTracker` after the benchmark critical thread wakes from sleep) are reported as a diagnostic metric, not a pass condition; they depend on host scheduler wakeup latency.
 - Two-host Ethernet/WiFi runs are not part of the automated pass rule; use the commands in `bench/acceptance/README.md`.
+
+## Environment note
+
+Two-host Ethernet/WiFi and `tc netem` validation were also exercised with two Docker containers on a bridge network (see `bench/acceptance/README.md`). The baseline Flesh and ROS 2 runs passed cross-container; the full `delay 20ms 5ms loss 1% duplicate 0.1%` netem profile degraded TCP tensor throughput for both stacks. Real two-host radio/Ethernet hardware validation remains separate.
