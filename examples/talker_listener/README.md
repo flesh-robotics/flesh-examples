@@ -4,8 +4,10 @@ A minimal publisher/subscriber pair, the Flesh equivalent of the ROS 2
 `demo_nodes_cpp` talker/listener tutorial.
 
 - **talker**: publishes `HelloMsg { seq, data }` with data `"Hello World: N"`
-  on the topic `chatter` at `rate_hz` (u64 startup parameter, default 2 Hz —
-  every 500 ms) and prints `Publishing: 'Hello World: N'`.
+  on the topic `chatter` at `rate_hz` (u64 live parameter, default 2 Hz —
+  every 500 ms) and prints `Publishing: 'Hello World: N'`. It re-reads the
+  live value each loop, so `flesh param set talker rate_hz 10` changes the
+  publish interval without restarting the node.
 - **listener**: subscribes to `chatter` and prints `I heard: Hello World: N`
   for each message.
 

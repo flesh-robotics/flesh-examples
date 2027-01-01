@@ -84,7 +84,6 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             node.release()
             return 1u8
         }
-        let period_ns = 1_000_000_000u64 / rate_hz
         let pub: flesh.Publisher<talker_listener.HelloMsg> = try {
             node.advertise<talker_listener.HelloMsg>(
                 talker_listener.CHATTER_TOPIC,
@@ -124,6 +123,12 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             if cfg.count > 0u64 && seq >= cfg.count {
                 running = false
             } else {
+                let live_rate = match run.param_u64("rate_hz") {
+                    .Some(v) => v,
+                    .None => rate_hz,
+                }
+                let effective_rate = if live_rate == 0u64 { 1u64 } else { live_rate }
+                let period_ns = 1_000_000_000u64 / effective_rate
                 std.time.sleep(std.time.nanos(period_ns))
             }
         }
