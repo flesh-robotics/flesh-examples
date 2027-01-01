@@ -2,5 +2,5 @@ Package {
     name: "two_robot"
     src: "."
     entry: "two_robot.main"
-    deps: [Dep { name: "flesh", source: .Path { path: "../../vendor/flesh" }, caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true }]
+    deps: [Dep { name: "flesh", caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true }]
 }

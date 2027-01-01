@@ -29,10 +29,12 @@ jobs:
           token: ${{ env.REPO_TOKEN }}
           path: .ci/flesh-tools
 
-      - name: Check out core submodule
-        run: |
-          git config --local url."https://x-access-token:${REPO_TOKEN}@github.com/".insteadOf "git@github.com:"
-          git submodule update --init --recursive
+      - name: Check out core
+        uses: actions/checkout@v4
+        with:
+          repository: flesh-robotics/flesh
+          token: ${{ env.REPO_TOKEN }}
+          path: .ci/flesh
 
       - name: Install Clang
         run: |
@@ -55,10 +57,14 @@ jobs:
           echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
 
       - name: Check examples
-        run: flesh check
+        run: |
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh"
+          flesh check
 
       - name: Build examples
-        run: flesh build
+        run: |
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh"
+          flesh build
 
       - name: Benchmark unit tests
         working-directory: bench/acceptance

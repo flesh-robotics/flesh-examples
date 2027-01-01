@@ -1,3 +1,0 @@
-[submodule "vendor/flesh"]
-	path = vendor/flesh
-	url = git@github.com:flesh-robotics/flesh.git

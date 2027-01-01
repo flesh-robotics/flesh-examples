@@ -17,9 +17,11 @@ and peers come from `FLESH_*` environment variables, not from code.
 
 ## Build
 
-From the repository root:
+From the repository root, load the core Flesh checkout in this terminal first
+(replace `<path-to-flesh>` with your `flesh` repository checkout):
 
 ```sh
+flesh workspace add <path-to-flesh>
 flesh build                        # all packages
 # or only this example:
 flesh build examples/talker_listener

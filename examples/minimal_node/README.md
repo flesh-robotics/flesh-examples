@@ -16,7 +16,11 @@ automatically before building. The generated file is ignored by git. The node co
 
 ## Build and run
 
+Load the core Flesh checkout in this terminal first (replace
+`<path-to-flesh>` with your `flesh` repository checkout):
+
 ```sh
+flesh workspace add <path-to-flesh>
 flesh build                        # regenerate messages + build all packages under .
 ./examples/minimal_node/build/minimal_node
 ```

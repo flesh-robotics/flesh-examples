@@ -4,6 +4,5 @@ Workspace {
         "examples/talker_listener",
         "examples/two_robot",
         "bench/acceptance/flesh_workload",
-        "vendor/flesh",
     ]
 }

@@ -7,24 +7,29 @@ Example nodes and the ROS 2 acceptance benchmark for Flesh.
 - Blood 0.0.28 on `PATH`
 - Clang 16 or newer for the core shared-memory FFI shim
 - The `flesh` CLI from `flesh-tools` installed on `PATH`
-- The core Flesh checkout pinned as the `vendor/flesh` submodule
+- A separate checkout of the core Flesh repository, loaded with
+  `flesh workspace add`
 
-Clone with submodules, or initialize them after cloning:
+The examples depend on the core `flesh` package by name; no vendor copy is
+needed. Check out `flesh` separately (for example as a sibling `../flesh`)
+and load it into each terminal before building or running:
 
 ```sh
-git clone --recurse-submodules git@github.com:flesh-robotics/flesh-examples.git
-git submodule update --init --recursive
+flesh workspace add ../flesh
 ```
 
-The examples depend on `vendor/flesh` with workspace `.Path` dependencies,
-so the checkout is portable and no machine-local paths need editing. The
-submodule commit records the exact core revision used by these examples.
+Loaded workspaces act as underlays: packages in the target workspace win
+name collisions, active workspaces supply missing dependencies by package
+name, and underlay checkouts are never modified. Each terminal keeps its own
+active workspace list.
 
 ## Build
 
-From this repository root:
+From this repository root, with the core workspace loaded in the same
+terminal:
 
 ```sh
+flesh workspace add ../flesh
 flesh build
 ```
 
@@ -47,14 +52,17 @@ flesh run talker_listener talker
 ```
 
 To launch these from any directory, or keep several workspaces loaded in the
-same terminal, load this workspace for the current terminal with
-`flesh workspace add .` (each terminal has its own workspace list).
+same terminal, also load this workspace for the current terminal with
+`flesh workspace add .` (commands run from this repository already use the
+current workspace as the target and the active `flesh` workspace as the
+underlay). Each terminal has its own workspace list.
 
 See each example's README and the core repository's `docs/USER_GUIDE.md`.
 
 ## CI
 
-`.github/workflows/ci.yml` installs Blood 0.0.28, builds `flesh-tools` and
+`.github/workflows/ci.yml` installs Blood 0.0.28, checks out the core `flesh`
+repository and `flesh-tools`, loads the core with `flesh workspace add`, and
 runs `flesh check`, `flesh build`, the benchmark unit tests and a live
 `talker_listener` introspection smoke test. Because the repositories are
 private, set a repository secret `FLESH_REPO_TOKEN` (read access to
