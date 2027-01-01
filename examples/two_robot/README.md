@@ -8,8 +8,8 @@ critical thread takes `cmd` and records deadline misses with
 camera tensor, burns 5 ms as fake inference, and never runs on the critical
 thread.
 
-The message lives in `messages/DriveCmd.pulse` and is compiled by the Pulse
-compiler (`pulsec` in `flesh-tools`) into `build/generated/drive_cmd.blood`
+The message lives in `messages/DriveCmd.msg` and is compiled by the message
+compiler (`msgc` in `flesh-tools`) into `build/generated/drive_cmd.blood`
 (`DriveCmd` + `impl flesh.Message`); the Flesh CLI `flesh` runs it
 automatically and the generated file is ignored by git. Node code contains
 no addresses or ports: it calls `flesh.Node.open("robot-a")` /

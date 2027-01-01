@@ -9,8 +9,8 @@ A minimal publisher/subscriber pair, the Flesh equivalent of the ROS 2
 - **listener**: subscribes to `chatter` and prints `I heard: Hello World: N`
   for each message.
 
-The message is defined in `messages/HelloMsg.pulse` and compiled by the Pulse
-compiler (`pulsec` in `flesh-tools`) into `build/generated/hello_msg.blood` (the Flesh
+The message is defined in `messages/HelloMsg.msg` and compiled by the message
+compiler (`msgc` in `flesh-tools`) into `build/generated/hello_msg.blood` (the Flesh
 CLI `flesh` does this automatically before building). Both programs call
 `flesh.Node.open("talker")` / `flesh.Node.open("listener")`; addresses, ports,
 peers and startup parameters come from `FLESH_*` environment variables (or the
@@ -130,7 +130,7 @@ the return path). `FLESH_PEERS` supports several entries separated by `;`.
 
 | File | Contents |
 | --- | --- |
-| `messages/HelloMsg.pulse` | message definition (`u64 seq`, `string data`) |
+| `messages/HelloMsg.msg` | message definition (`u64 seq`, `string data`) |
 | `build/generated/hello_msg.blood` | generated struct + `flesh.Message` impl (ignored, rebuilt) |
 | `launch/talker_listener.yaml` | declarative launch file for both nodes |
 | `src/chatter.blood` | topic name constant |

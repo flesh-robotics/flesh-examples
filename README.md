@@ -33,7 +33,7 @@ flesh workspace add ../flesh
 flesh build
 ```
 
-This regenerates Pulse message code into each package's `build/generated/`
+This regenerates message code into each package's `build/generated/`
 and builds:
 
 | Entry | Output |
