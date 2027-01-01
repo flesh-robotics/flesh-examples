@@ -1,9 +1,7 @@
 Workspace {
     members: [
-        "examples/minimal_node",
         "examples/add_two_ints",
         "examples/talker_listener",
-        "examples/two_robot",
         "bench/acceptance/flesh_workload",
     ]
 }

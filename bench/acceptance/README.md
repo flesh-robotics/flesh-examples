@@ -56,8 +56,6 @@ Ethernet/WiFi runs are not part of the automated pass rule.
 | --- | --- | ---: | ---: |
 | Flesh benchmark | sender | 17500 | 17503 |
 | Flesh benchmark | receiver | 17501 | 17502 |
-| Flesh `two_robot` demo | robot-a | 17460 | 17463 |
-| Flesh `two_robot` demo | robot-b | 17461 | 17462 |
 | Flesh discovery (when enabled) | both | 7401 (group 239.255.77.77) | - |
 
 Peer ports use the fixed pairing rule: the sender (robot 1) assumes the

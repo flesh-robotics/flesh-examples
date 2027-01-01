@@ -1,6 +1,6 @@
 # Flesh Examples
 
-Example nodes and the ROS 2 acceptance benchmark for Flesh.
+Basic example nodes (`talker_listener` and `add_two_ints`) and the ROS 2 acceptance benchmark for Flesh.
 
 ## Requirements
 
@@ -34,16 +34,14 @@ flesh build
 ```
 
 This regenerates message code into each package's `build/generated/`
-and builds:
+and builds the two basic examples plus the benchmark workload:
 
 | Entry | Output |
 | --- | --- |
-| `minimal_node.main` | `examples/minimal_node/build/minimal_node` |
 | `add_two_ints.server.main` | `examples/add_two_ints/build/server` |
 | `add_two_ints.client.main` | `examples/add_two_ints/build/client` |
 | `talker_listener.listener.main` | `examples/talker_listener/build/listener` |
 | `talker_listener.talker.main` | `examples/talker_listener/build/talker` |
-| `two_robot.main` | `examples/two_robot/build/two_robot` |
 | `bench_flesh.main` | `bench/acceptance/flesh_workload/build/bench_flesh` |
 
 Run one example with the `flesh` CLI (ROS 2-style package/node syntax):

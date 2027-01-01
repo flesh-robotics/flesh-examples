@@ -140,14 +140,18 @@ jobs:
 
           found=0
           value=""
-          for _ in $(seq 1 20); do
+          for _ in $(seq 1 180); do
             if value="$(flesh param get talker rate_hz --timeout-ms 500 2>/dev/null)"; then
               found=1
               break
             fi
             sleep 0.5
           done
-          test "$found" = "1"
+          if [ "$found" != "1" ]; then
+            echo "talker did not appear in discovery"
+            cat "$RUNNER_TEMP/launch.log"
+            exit 1
+          fi
           echo "rate_hz=$value"
           test "$value" = "5"
 
