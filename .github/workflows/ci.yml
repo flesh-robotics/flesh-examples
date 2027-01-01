@@ -234,7 +234,7 @@ jobs:
           echo "$action_out"
           grep -q "feedback:" <<<"$action_out"
           grep -q "status: Succeeded" <<<"$action_out"
-          grep -q "final: 21" <<<"$action_out"
+          grep -q "value: 21" <<<"$action_out"
 
           kill "$server" 2>/dev/null || true
           wait "$server" 2>/dev/null || true
