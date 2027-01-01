@@ -46,6 +46,10 @@ flesh run talker_listener listener
 flesh run talker_listener talker
 ```
 
+To launch these from any directory, or keep several workspaces loaded in the
+same terminal, load this workspace for the current terminal with
+`flesh workspace add .` (each terminal has its own workspace list).
+
 See each example's README and the core repository's `docs/USER_GUIDE.md`.
 
 ## CI
