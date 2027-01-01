@@ -1,0 +1,11 @@
+namespace bench_flesh
+
+test "nearest-rank percentiles" {
+    let xs: Vec<u64> = [50, 10, 40, 20, 30]
+    xs.sort()
+    assert percentile(xs.view_of(), 50) == 30
+    assert percentile(xs.view_of(), 99) == 50
+    assert percentile(xs.view_of(), 0) == 10
+    let single: Vec<u64> = [7]
+    assert percentile(single.view_of(), 99) == 7
+}

@@ -1,0 +1,6 @@
+Package {
+    name: "two_robot"
+    src: "."
+    entry: "two_robot.main"
+    deps: [Dep { name: "flesh", source: .Git { url: "file:///home/miguel/flesh", branch: "main" }, caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true }]
+}

@@ -1,0 +1,688 @@
+/// Flesh benchmark workload: 100 Hz critical commands and 10 Hz camera tensors.
+namespace bench_flesh
+
+@derive(bind.Pack)
+pub struct BenchCmd {
+    pub seq: u64,
+    pub pad: Vec<u8>,
+}
+
+impl flesh.Message for BenchCmd {
+    fn schema_id() -> u64 {
+        0x4242u64
+    }
+}
+
+@derive(Copy, std.Eq, std.Show)
+priv enum BenchRole {
+    Sender,
+    Receiver,
+}
+
+priv struct BenchCli {
+    role: BenchRole,
+    peer_enabled: bool,
+    peer_host: str,
+    control_port: u16,
+    bulk_port: u16,
+    seconds: u64,
+    json_path: str,
+    hogs: u64,
+}
+
+@derive(Copy)
+priv struct SenderResult {
+    ok: bool,
+    sent_cmd: u64,
+    sent_tensor: u64,
+    dropped: u64,
+    bytes: u64,
+}
+
+priv struct SenderArgs {
+    control_port: u16,
+    bulk_port: u16,
+    seconds: u64,
+    peers: Vec<flesh.PeerConfig>,
+}
+
+priv struct CritArgs {
+    sub: flesh.Subscriber<BenchCmd>,
+    seconds: u64,
+}
+
+pub struct CritSample {
+    pub latencies: Vec<u64>,
+    pub cycles: u64,
+    pub misses: u64,
+    pub max_gap_ns: u64,
+}
+
+priv struct TensorArgs {
+    sub: flesh.TensorSubscriber,
+    seconds: u64,
+}
+
+pub struct TensorSample {
+    pub latencies: Vec<u64>,
+    pub processed: u64,
+    pub received: u64,
+    pub bytes: u64,
+}
+
+priv struct HogArgs {
+    seconds: u64,
+}
+
+pub fn percentile(xs: [u64], p: u64) -> u64 {
+    let n = xs.len()
+    if n == 0u64 {
+        return 0u64
+    }
+    let raw = std.u64.saturating_mul(n, p) / 100u64
+    let idx = if raw >= n { n - 1u64 } else { raw }
+    xs[idx]
+}
+
+pub fn jitter_of(samples: [u64]) -> u64 {
+    if samples.len() < 2u64 {
+        return 0u64
+    }
+    let max_delta: u64 = 0
+    let i: u64 = 1u64
+    while i < samples.len() {
+        let a = samples[i - 1u64]
+        let b = samples[i]
+        let d = if a > b { a - b } else { b - a }
+        if d > max_delta {
+            max_delta = d
+        }
+        i += 1u64
+    }
+    max_delta
+}
+
+pub fn worst_of(samples: [u64]) -> u64 {
+    let worst: u64 = 0
+    let i: u64 = 0
+    while i < samples.len() {
+        if samples[i] > worst {
+            worst = samples[i]
+        }
+        i += 1u64
+    }
+    worst
+}
+
+priv fn print_line(s: str) needs { std.sys.Stdio } {
+    let _ = try {
+        std.sys.Stdio.write_out(s)?
+    } catch {
+        _ => {}
+    }
+}
+
+priv fn parse_u64_opt(s: str) -> Option<u64> {
+    try {
+        .Some(s.parse_u64()?)
+    } catch {
+        _ => .None,
+    }
+}
+
+priv fn parse_u16_opt(s: str) -> Option<u16> {
+    match parse_u64_opt(s) {
+        .Some(x) => {
+            if x <= 65535u64 {
+                .Some(x.to_u16())
+            } else {
+                .None
+            }
+        }
+        .None => .None,
+    }
+}
+
+priv fn parse_cli(args: Vec<str>) -> Option<BenchCli> {
+    let v = args.view_of()
+    if v.len() < 1u64 {
+        return .None
+    }
+    let role_ok: bool = true
+    let role = BenchRole.Sender
+    let i: u64 = 0u64
+    if v[0] == "sender" {
+        role = BenchRole.Sender
+        i = 1u64
+    } else if v[0] == "receiver" {
+        role = BenchRole.Receiver
+        i = 1u64
+    } else if v.len() >= 2u64 && v[1] == "sender" {
+        role = BenchRole.Sender
+        i = 2u64
+    } else if v.len() >= 2u64 && v[1] == "receiver" {
+        role = BenchRole.Receiver
+        i = 2u64
+    } else {
+        role_ok = false
+    }
+    if !role_ok {
+        return .None
+    }
+    let control_port: u16 = if role == BenchRole.Sender { 17500u16 } else { 17501u16 }
+    let bulk_port: u16 = if role == BenchRole.Sender { 17503u16 } else { 17502u16 }
+    let seconds: u64 = 5u64
+    let hogs: u64 = 0u64
+    let peer_host = ""
+    let peer_enabled: bool = false
+    let json_path = ""
+    let start = i
+    while i < v.len() {
+        let flag = v[i]
+        if flag == "--peer" && i + 1u64 < v.len() {
+            peer_host = v[i + 1u64].clone()
+            peer_enabled = true
+            i += 2u64
+        } else if flag == "--control-port" && i + 1u64 < v.len() {
+            match parse_u16_opt(v[i + 1u64]) {
+                .Some(p) => control_port = p,
+                .None => return .None,
+            }
+            i += 2u64
+        } else if flag == "--bulk-port" && i + 1u64 < v.len() {
+            match parse_u16_opt(v[i + 1u64]) {
+                .Some(p) => bulk_port = p,
+                .None => return .None,
+            }
+            i += 2u64
+        } else if flag == "--seconds" && i + 1u64 < v.len() {
+            match parse_u64_opt(v[i + 1u64]) {
+                .Some(x) => seconds = x,
+                .None => return .None,
+            }
+            i += 2u64
+        } else if flag == "--json" && i + 1u64 < v.len() {
+            json_path = v[i + 1u64].clone()
+            i += 2u64
+        } else if flag == "--hogs" && i + 1u64 < v.len() {
+            match parse_u64_opt(v[i + 1u64]) {
+                .Some(x) => hogs = x,
+                .None => return .None,
+            }
+            i += 2u64
+        } else {
+            return .None
+        }
+    }
+    let _ = start
+    if json_path.len() == 0u64 {
+        return .None
+    }
+    .Some(BenchCli {
+        role,
+        peer_enabled,
+        peer_host,
+        control_port,
+        bulk_port,
+        seconds,
+        json_path,
+        hogs,
+    })
+}
+
+priv fn make_peers(cfg: BenchCli) -> Vec<flesh.PeerConfig> {
+    let out = Vec.new<flesh.PeerConfig>()
+    if cfg.peer_enabled {
+        match cfg.role {
+            BenchRole.Sender => {
+                let pc = if cfg.control_port < 65535u16 { cfg.control_port + 1u16 } else { 65535u16 }
+                let pb = if cfg.bulk_port > 0u16 { cfg.bulk_port - 1u16 } else { 0u16 }
+                out.push(flesh.PeerConfig {
+                    robot_id: 2u64,
+                    host: cfg.peer_host.clone(),
+                    control_port: pc,
+                    bulk_port: pb,
+                })
+            }
+            BenchRole.Receiver => {
+                let pc = if cfg.control_port > 0u16 { cfg.control_port - 1u16 } else { 0u16 }
+                let pb = if cfg.bulk_port < 65535u16 { cfg.bulk_port + 1u16 } else { 65535u16 }
+                out.push(flesh.PeerConfig {
+                    robot_id: 1u64,
+                    host: cfg.peer_host.clone(),
+                    control_port: pc,
+                    bulk_port: pb,
+                })
+            }
+        }
+    }
+    out
+}
+
+priv fn burn_inference(t: flesh.Tensor) needs { std.sys.Clock } {
+    let until = std.u64.saturating_add(flesh.monotonic_ns(), 5_000_000u64)
+    let data = t.bytes()
+    let acc: u64 = 0
+    let idx: u64 = 0
+    while flesh.monotonic_ns() < until {
+        if data.len() > 0u64 {
+            acc = acc ^ data[idx % data.len()].to_u64()
+        }
+        idx += 1u64
+    }
+    let _ = acc
+}
+
+priv fn sender_thread(move args: SenderArgs) -> SenderResult needs { std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs, flesh.FleshShm } {
+    let SenderArgs { control_port, bulk_port, seconds, peers } = move args
+    let fail_result = SenderResult { ok: false, sent_cmd: 0u64, sent_tensor: 0u64, dropped: 0u64, bytes: 0u64 }
+    let node_cfg = flesh.NodeConfig {
+        robot_id: 1u64,
+        control_port,
+        bulk_port,
+        discovery_port: 0u16,
+        peers,
+    }
+    let node: flesh.Node = try {
+        flesh.Node.new(node_cfg)?
+    } catch {
+        _ => return fail_result,
+    }
+    let cmd_pub: flesh.Publisher<BenchCmd> = try {
+        node.advertise<BenchCmd>("bench_cmd", flesh.Lane.Critical)?
+    } catch {
+        _ => {
+            node.release()
+            return fail_result
+        },
+    }
+    let cam_pub: flesh.TensorPublisher = try {
+        node.advertise_tensor("bench_frame")?
+    } catch {
+        _ => {
+            node.release()
+            cmd_pub.release()
+            return fail_result
+        },
+    }
+    let run: flesh.RunningNode = try {
+        node.start()?
+    } catch {
+        _ => {
+            cmd_pub.release()
+            cam_pub.release()
+            return fail_result
+        },
+    }
+    defer run.stop()
+    defer cam_pub.release()
+    defer cmd_pub.release()
+    let total = std.u64.saturating_mul(seconds, 100u64)
+    let t0 = flesh.monotonic_ns()
+    let tick: u64 = 0
+    while tick < total {
+        let target = std.u64.saturating_add(t0, std.u64.saturating_mul(tick, 10_000_000u64))
+        let now = flesh.monotonic_ns()
+        if now < target {
+            std.time.sleep(std.time.nanos(target - now))
+        }
+        let pad: Vec<u8> = Vec.filled<u8>(256u64, 0u8)
+        let cmd = BenchCmd { seq: tick + 1u64, pad }
+        let _ = try {
+            cmd_pub.publish(move cmd)?
+            true
+        } catch {
+            _ => false
+        }
+        if tick % 10u64 == 0u64 {
+            let shape: Vec<u64> = [640u64, 480u64]
+            let made: Option<flesh.Tensor> = try {
+                let t = flesh.Tensor.zeros(flesh.DType.F32, move shape)?
+                .Some(t)
+            } catch {
+                _ => .None,
+            }
+            match made {
+                .Some(t) => {
+                    let _ = try {
+                        cam_pub.publish(move t)?
+                        true
+                    } catch {
+                        _ => false
+                    }
+                }
+                .None => {}
+            }
+        }
+        tick += 1u64
+    }
+    std.time.sleep(std.time.millis(100))
+    let cmd_stats = cmd_pub.stats()
+    let cam_stats = cam_pub.stats()
+    let sent_cmd = cmd_stats.sent
+    let sent_tensor = cam_stats.sent
+    let dropped = cam_stats.sender_dropped
+    let bytes = std.u64.saturating_mul(sent_tensor, 1_228_800u64)
+    SenderResult { ok: true, sent_cmd, sent_tensor, dropped, bytes }
+}
+
+priv fn receiver_critical(move args: CritArgs) -> CritSample needs { std.sys.Clock } {
+    let CritArgs { sub, seconds } = move args
+    defer sub.release()
+    let total = std.u64.saturating_mul(seconds, 100u64)
+    let t0 = flesh.monotonic_ns()
+    let tracker = flesh.DeadlineTracker.new(10_000_000u64, 5_000_000u64, t0)
+    let latencies = Vec.with_capacity<u64>(total)
+    let cycles: u64 = 0
+    let max_gap_ns: u64 = 0
+    let prev_wall: Option<u64> = .None
+    let tick: u64 = 0
+    while tick < total {
+        let target = std.u64.saturating_add(t0, std.u64.saturating_mul(tick, 10_000_000u64))
+        let now = flesh.monotonic_ns()
+        if now < target {
+            std.time.sleep(std.time.nanos(target - now))
+        }
+        match sub.take_envelope() {
+            .Some(env) => {
+                let lat = if env.recv_wall_ns > env.send_ts_ns {
+                    env.recv_wall_ns - env.send_ts_ns
+                } else {
+                    0u64
+                }
+                latencies.push(lat)
+                match prev_wall {
+                    .Some(prev) => {
+                        let gap = if env.recv_wall_ns > prev {
+                            env.recv_wall_ns - prev
+                        } else {
+                            0u64
+                        }
+                        if gap > max_gap_ns {
+                            max_gap_ns = gap
+                        }
+                    }
+                    .None => {}
+                }
+                prev_wall = .Some(env.recv_wall_ns)
+            }
+            .None => {}
+        }
+        let end = flesh.monotonic_ns()
+        let _ = tracker.record(tick, end)
+        cycles += 1u64
+        tick += 1u64
+    }
+    CritSample {
+        latencies,
+        cycles,
+        misses: tracker.misses(),
+        max_gap_ns,
+    }
+}
+
+priv fn receiver_tensor(move args: TensorArgs) -> TensorSample needs { std.sys.Clock } {
+    let TensorArgs { sub, seconds } = move args
+    defer sub.release()
+    let total = std.u64.saturating_mul(seconds, 100u64)
+    let t0 = flesh.monotonic_ns()
+    let latencies = Vec.with_capacity<u64>(total)
+    let processed: u64 = 0
+    let tick: u64 = 0
+    while tick < total {
+        let target = std.u64.saturating_add(t0, std.u64.saturating_mul(tick, 10_000_000u64))
+        let now = flesh.monotonic_ns()
+        if now < target {
+            std.time.sleep(std.time.nanos(target - now))
+        }
+        match sub.take_latest_envelope() {
+            .Some(env) => {
+                let lat = if env.recv_wall_ns > env.send_ts_ns {
+                    env.recv_wall_ns - env.send_ts_ns
+                } else {
+                    0u64
+                }
+                latencies.push(lat)
+                burn_inference(env.tensor)
+                processed += 1u64
+            }
+            .None => {}
+        }
+        tick += 1u64
+    }
+    let st = sub.stats()
+    let received = st.received
+    let bytes = std.u64.saturating_mul(received, 1_228_800u64)
+    TensorSample {
+        latencies,
+        processed,
+        received,
+        bytes,
+    }
+}
+
+priv fn hog_thread(move args: HogArgs) needs { std.sys.Clock } {
+    let end = std.u64.saturating_add(
+        flesh.monotonic_ns(),
+        std.u64.saturating_mul(args.seconds, 1_000_000_000u64),
+    )
+    let acc: u64 = 0
+    while flesh.monotonic_ns() < end {
+        let j: u64 = 0
+        let inner: u64 = 0
+        while j < 2048u64 {
+            inner = inner ^ (j * 2654435761u64)
+            j += 1u64
+        }
+        acc = acc ^ inner
+    }
+    let _ = acc
+}
+
+priv fn spawn_crit(move args: CritArgs) -> std.sys.Thread<CritSample> needs { std.sys.Threads, std.sys.Clock } fails { std.sys.IoError } {
+    match std.sys.Thread.spawn(move args, { move a => receiver_critical(move a) }) {
+        Result.Ok(t) => t,
+        Result.Err(err) => {
+            let std.sys.Thread.SpawnError { arg, error } = move err
+            let CritArgs { sub, .. } = move arg
+            sub.release()
+            fail error
+        },
+    }
+}
+
+priv fn spawn_tensor(move args: TensorArgs) -> std.sys.Thread<TensorSample> needs { std.sys.Threads, std.sys.Clock } fails { std.sys.IoError } {
+    match std.sys.Thread.spawn(move args, { move a => receiver_tensor(move a) }) {
+        Result.Ok(t) => t,
+        Result.Err(err) => {
+            let std.sys.Thread.SpawnError { arg, error } = move err
+            let TensorArgs { sub, .. } = move arg
+            sub.release()
+            fail error
+        },
+    }
+}
+
+priv fn spawn_hogs(seconds: u64, n: u64) -> Vec<std.sys.Thread<()>> needs { std.sys.Threads, std.sys.Clock } fails { std.sys.IoError } {
+    let hs = Vec.new_linear<std.sys.Thread<()>>()
+    let i: u64 = 0
+    while i < n {
+        let args = HogArgs { seconds }
+        match std.sys.Thread.spawn(move args, { move a => hog_thread(move a) }) {
+            Result.Ok(t) => hs.push_linear(move t),
+            Result.Err(err) => {
+                let std.sys.Thread.SpawnError { arg, error } = move err
+                let _ = arg
+                let _ = error
+                Vec.drain_with<std.sys.Thread<()>>(move hs, |move t: std.sys.Thread<()>| {
+                    let _ = std.sys.Thread.join(move t)
+                })
+                fail std.sys.io(std.sys.IoKind.Other { code: 0i32 }, "bench hog spawn")
+            },
+        }
+        i += 1u64
+    }
+    hs
+}
+
+priv fn run_sender(cfg: BenchCli, path: str) -> u8 needs { std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs, flesh.FleshShm } {
+    let peers = make_peers(cfg)
+    let args = SenderArgs {
+        control_port: cfg.control_port,
+        bulk_port: cfg.bulk_port,
+        seconds: cfg.seconds,
+        peers,
+    }
+    let res: SenderResult = match std.sys.Thread.spawn(move args, { move a => sender_thread(move a) }) {
+        Result.Ok(t) => std.sys.Thread.join(move t),
+        Result.Err(err) => {
+            let std.sys.Thread.SpawnError { arg, error } = move err
+            let _ = arg
+            let _ = error
+            return 1u8
+        }
+    }
+    if !res.ok {
+        return 1u8
+    }
+    let secs = cfg.seconds
+    let sent_cmd = res.sent_cmd
+    let sent_tensor = res.sent_tensor
+    let dropped = res.dropped
+    let bytes = res.bytes
+    let json = "{\"role\":\"sender\",\"seconds\":$secs,\"critical\":{\"sent\":$sent_cmd},\"tensor\":{\"sent\":$sent_tensor,\"dropped\":$dropped,\"bytes\":$bytes}}\n"
+    let wrote: bool = try {
+        std.sys.write_text(path, json)?
+        true
+    } catch {
+        _ => false,
+    }
+    if !wrote {
+        return 1u8
+    }
+    0u8
+}
+
+priv fn run_receiver(cfg: BenchCli, path: str) -> u8 needs { std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs, flesh.FleshShm } {
+    let peers = make_peers(cfg)
+    let node_cfg = flesh.NodeConfig {
+        robot_id: 2u64,
+        control_port: cfg.control_port,
+        bulk_port: cfg.bulk_port,
+        discovery_port: 0u16,
+        peers,
+    }
+    let node: flesh.Node = try {
+        flesh.Node.new(node_cfg)?
+    } catch {
+        _ => return 1u8,
+    }
+    let cmd_sub: flesh.Subscriber<BenchCmd> = try {
+        node.subscribe<BenchCmd>("bench_cmd", flesh.Lane.Critical)?
+    } catch {
+        _ => {
+            node.release()
+            return 1u8
+        },
+    }
+    let cam_sub: flesh.TensorSubscriber = try {
+        node.subscribe_tensor("bench_frame")?
+    } catch {
+        _ => {
+            cmd_sub.release()
+            node.release()
+            return 1u8
+        },
+    }
+    let run: flesh.RunningNode = try {
+        node.start()?
+    } catch {
+        _ => {
+            cmd_sub.release()
+            cam_sub.release()
+            return 1u8
+        },
+    }
+    defer run.stop()
+    let hogs: Vec<std.sys.Thread<()>> = try {
+        spawn_hogs(std.u64.saturating_add(cfg.seconds, 1u64), cfg.hogs)?
+    } catch {
+        _ => {
+            cmd_sub.release()
+            cam_sub.release()
+            return 1u8
+        },
+    }
+    let crit_args = CritArgs { sub: cmd_sub, seconds: cfg.seconds }
+    let crit: std.sys.Thread<CritSample> = try {
+        spawn_crit(move crit_args)?
+    } catch {
+        _ => {
+            cam_sub.release()
+            Vec.drain_with<std.sys.Thread<()>>(move hogs, |move t: std.sys.Thread<()>| {
+                let _ = std.sys.Thread.join(move t)
+            })
+            return 1u8
+        },
+    }
+    let tensor_args = TensorArgs { sub: cam_sub, seconds: cfg.seconds }
+    let tensor_h: std.sys.Thread<TensorSample> = try {
+        spawn_tensor(move tensor_args)?
+    } catch {
+        _ => {
+            let _ = std.sys.Thread.join(move crit)
+            Vec.drain_with<std.sys.Thread<()>>(move hogs, |move t: std.sys.Thread<()>| {
+                let _ = std.sys.Thread.join(move t)
+            })
+            return 1u8
+        },
+    }
+    let crit_sample = std.sys.Thread.join(move crit)
+    let tensor_sample = std.sys.Thread.join(move tensor_h)
+    Vec.drain_with<std.sys.Thread<()>>(move hogs, |move t: std.sys.Thread<()>| {
+        let _ = std.sys.Thread.join(move t)
+    })
+    let CritSample { latencies: crit_lat, cycles, misses, max_gap_ns } = crit_sample
+    let TensorSample { latencies: tensor_lat, processed, received, bytes: tensor_bytes } = tensor_sample
+    let crit_jitter = jitter_of(crit_lat.view_of())
+    let crit_received = crit_lat.len()
+    let crit_worst = worst_of(crit_lat.view_of())
+    crit_lat.sort()
+    let crit_p50 = percentile(crit_lat.view_of(), 50u64)
+    let crit_p99 = percentile(crit_lat.view_of(), 99u64)
+    let tensor_worst = worst_of(tensor_lat.view_of())
+    tensor_lat.sort()
+    let tensor_p50 = percentile(tensor_lat.view_of(), 50u64)
+    let tensor_p99 = percentile(tensor_lat.view_of(), 99u64)
+    let secs = cfg.seconds
+    let json = "{\"role\":\"receiver\",\"seconds\":$secs,\"critical\":{\"received\":$crit_received,\"cycles\":$cycles,\"misses\":$misses,\"jitter_ns\":$crit_jitter,\"max_gap_ns\":$max_gap_ns,\"p50_ns\":$crit_p50,\"p99_ns\":$crit_p99,\"worst_ns\":$crit_worst},\"tensor\":{\"received\":$received,\"bytes\":$tensor_bytes,\"p50_ns\":$tensor_p50,\"p99_ns\":$tensor_p99,\"worst_ns\":$tensor_worst},\"inference\":{\"processed\":$processed}}\n"
+    let wrote: bool = try {
+        std.sys.write_text(path, json)?
+        true
+    } catch {
+        _ => false,
+    }
+    if !wrote {
+        return 1u8
+    }
+    0u8
+}
+
+pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
+    provide { flesh.FleshShm } {
+    let argv = std.os.args()
+    match parse_cli(argv) {
+        .None => {
+            print_line("usage: bench_flesh <sender|receiver> --peer HOST --control-port N --bulk-port N --seconds S --json PATH [--hogs N]\n")
+            2u8
+        }
+        .Some(cfg) => {
+            let path = cfg.json_path.clone()
+            match cfg.role {
+                BenchRole.Sender => run_sender(cfg, path),
+                BenchRole.Receiver => run_receiver(cfg, path),
+            }
+        }
+    }
+    }
+}
