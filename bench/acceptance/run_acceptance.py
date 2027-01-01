@@ -25,6 +25,55 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 ROS_SETUP = "/opt/ros/jazzy/setup.bash"
 ROS_NODE = os.path.join(SCRIPT_DIR, "ros2_baseline", "bench_node.py")
 
+def _read_trim(path):
+    try:
+        with open(path, "r", encoding="utf-8", errors="replace") as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def physical_core_count(sysfs_dir="/sys/devices/system/cpu", cpuinfo_path="/proc/cpuinfo"):
+    """Count online physical cores, deduplicating SMT/hyperthread siblings."""
+    cores = set()
+    try:
+        names = os.listdir(sysfs_dir)
+    except OSError:
+        names = []
+    for name in names:
+        if not name.startswith("cpu") or not name[3:].isdigit():
+            continue
+        topo = os.path.join(sysfs_dir, name, "topology")
+        pkg = _read_trim(os.path.join(topo, "physical_package_id"))
+        core = _read_trim(os.path.join(topo, "core_id"))
+        if pkg is not None and core is not None:
+            cores.add((pkg, core))
+    if cores:
+        return len(cores)
+    try:
+        with open(cpuinfo_path, "r", encoding="utf-8", errors="replace") as f:
+            text = f.read()
+    except OSError:
+        return max(1, os.cpu_count() or 1)
+    for block in text.split("\n\n"):
+        fields = {}
+        for line in block.splitlines():
+            if ":" not in line:
+                continue
+            key, value = line.split(":", 1)
+            fields[key.strip()] = value.strip()
+        if "physical id" in fields and "core id" in fields:
+            cores.add((fields["physical id"], fields["core id"]))
+    if cores:
+        return len(cores)
+    return max(1, os.cpu_count() or 1)
+
+
+def default_hogs(physical_cores):
+    """Leave one full physical core of headroom for the critical thread."""
+    return max(1, physical_cores - 1)
+
+
 FLESH_RX_CONTROL = 17501
 FLESH_RX_BULK = 17502
 FLESH_TX_CONTROL = 17500
@@ -294,7 +343,7 @@ def cpu_model():
     return platform.processor() or "unknown"
 
 
-def render_report(args, all_trials, summaries, pass_lines, all_ok, versions, seconds, hogs):
+def render_report(args, all_trials, summaries, pass_lines, all_ok, versions, seconds, hogs, physical_cores):
     blood_ver, ros_ver = versions
     today = datetime.date.today().isoformat()
     n = len(all_trials)
@@ -303,7 +352,7 @@ def render_report(args, all_trials, summaries, pass_lines, all_ok, versions, sec
     lines.append("")
     lines.append("- Date: %s" % today)
     lines.append("- Trials: %d, run length: %d s per node (receiver runs %d s), receiver `--hogs %d`" % (n, seconds, seconds + 1, hogs))
-    lines.append("- Machine: %s, %s logical CPUs, loopback (`127.0.0.1`)" % (cpu_model(), os.cpu_count()))
+    lines.append("- Machine: %s, %s physical cores, %s logical CPUs, loopback (`127.0.0.1`)" % (cpu_model(), physical_cores, os.cpu_count()))
     lines.append("- Blood: `%s`" % blood_ver)
     lines.append("- ROS 2: `%s`" % ros_ver)
     lines.append("- Workload: critical topic `bench_cmd` (256-byte pad, 100 Hz, 5 ms deadline) and tensor topic `bench_frame` (640x480 F32, 10 Hz, 5 ms fake inference)")
@@ -361,6 +410,7 @@ def render_report(args, all_trials, summaries, pass_lines, all_ok, versions, sec
     lines.append("- Pass rule 3: median Flesh `tensor.p99_ns` is lower than the median tensor p99 for both ROS 2 executor variants.")
     lines.append("- Pass rule 4: every Flesh trial has `critical.received > 0` and `tensor.received > 0`.")
     lines.append("- CPU ms and peak RSS MiB are median per-trial `/proc` samples of each node side and have no pass rule.")
+    lines.append("- Receiver hogs are `max(1, physical_cores - 1)`, leaving one physical core of headroom for the critical thread and inference worker.")
     lines.append("- Two-host Ethernet/WiFi runs are not part of the automated pass rule; use the commands in `bench/acceptance/README.md`.")
     lines.append("")
     return "\n".join(lines)
@@ -393,7 +443,8 @@ def main():
         )
         return 2
 
-    hogs = max(1, (os.cpu_count() or 1) - 1)
+    physical_cores = physical_core_count()
+    hogs = default_hogs(physical_cores)
     trials = []
     tmpdir = tempfile.mkdtemp(prefix="flesh_acceptance_")
     try:
@@ -499,7 +550,7 @@ def main():
 
     versions = tool_versions()
     report = render_report(
-        args, trials, summaries, pass_lines, all_ok, versions, args.seconds, hogs
+        args, trials, summaries, pass_lines, all_ok, versions, args.seconds, hogs, physical_cores
     )
     out_path = os.path.abspath(args.out)
     os.makedirs(os.path.dirname(out_path), exist_ok=True)

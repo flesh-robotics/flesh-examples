@@ -12,7 +12,9 @@ Both stacks run the same fixed scenario:
   (1,228,800 bytes), 5 ms of fake inference per newest frame on a
   non-critical worker
 - receivers run `--hogs N` busy-spinner workers for the whole run; the
-  orchestrator passes `max(1, cpu_count - 1)` (the saturated-worker envelope)
+  orchestrator passes `max(1, physical_cores - 1)` so one full physical core
+  stays free for the critical thread and inference worker (this accounts for
+  SMT/hybrid CPUs where `cpu_count - 1` would leave no physical core idle)
 
 ## Automated run
 
@@ -68,7 +70,7 @@ single host Fast DDS also uses shared memory.
 Flesh (from `bench/acceptance`):
 
 ```sh
-HOGS=$(( $(nproc) - 1 ))
+HOGS=$(python3 -c 'from run_acceptance import physical_core_count, default_hogs; print(default_hogs(physical_core_count()))')
 ./flesh_workload/build/bench_flesh receiver \
     --peer 127.0.0.1 --control-port 17501 --bulk-port 17502 \
     --seconds 6 --json /tmp/flesh_rx.json --hogs "$HOGS" &
@@ -83,7 +85,7 @@ wait "$R"
 ROS 2 single executor (repeat with `--executor multi`):
 
 ```sh
-HOGS=$(( $(nproc) - 1 ))
+HOGS=$(python3 -c 'from run_acceptance import physical_core_count, default_hogs; print(default_hogs(physical_core_count()))')
 bash -lc 'source /opt/ros/jazzy/setup.bash && exec python3 ros2_baseline/bench_node.py receiver --seconds 6 --executor single --json /tmp/ros_rx.json --hogs '"$HOGS" &
 R=$!
 sleep 0.5

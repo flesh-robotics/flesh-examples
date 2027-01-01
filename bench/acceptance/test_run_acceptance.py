@@ -1,5 +1,9 @@
+import os
+import tempfile
 import unittest
-from run_acceptance import median, jitter, passes
+from pathlib import Path
+
+from run_acceptance import median, jitter, passes, physical_core_count, default_hogs
 
 class AggregationTests(unittest.TestCase):
     def test_median_uses_lower_median_index(self):
@@ -16,3 +20,41 @@ class AggregationTests(unittest.TestCase):
         self.assertFalse(passes({**flesh, "misses": 1}, ros_single, ros_multi))
         self.assertFalse(passes({**flesh, "jitter": 2000}, ros_single, ros_multi))
         self.assertFalse(passes({**flesh, "tensor_p99": 9999}, ros_single, ros_multi))
+
+
+class HogCountTests(unittest.TestCase):
+    def test_physical_core_count_deduplicates_smt_siblings(self):
+        with tempfile.TemporaryDirectory() as td:
+            root = Path(td)
+            for cpu, pkg, core in (
+                (0, "0", "0"),
+                (1, "0", "0"),
+                (2, "0", "1"),
+                (3, "1", "1"),
+            ):
+                topo = root / f"cpu{cpu}" / "topology"
+                topo.mkdir(parents=True)
+                (topo / "physical_package_id").write_text(pkg + "\n")
+                (topo / "core_id").write_text(core + "\n")
+            (root / "cpuonline").mkdir()
+            self.assertEqual(
+                physical_core_count(str(root), os.path.join(td, "missing-cpuinfo")),
+                3,
+            )
+
+    def test_physical_core_count_falls_back_to_cpuinfo(self):
+        with tempfile.TemporaryDirectory() as td:
+            cpuinfo = Path(td) / "cpuinfo"
+            cpuinfo.write_text(
+                "processor\t: 0\nphysical id\t: 0\ncore id\t: 0\n\n"
+                "processor\t: 1\nphysical id\t: 0\ncore id\t: 0\n\n"
+                "processor\t: 2\nphysical id\t: 0\ncore id\t: 1\n\n"
+            )
+            self.assertEqual(
+                physical_core_count(os.path.join(td, "missing-sysfs"), str(cpuinfo)),
+                2,
+            )
+
+    def test_default_hogs_leaves_one_physical_core(self):
+        self.assertEqual(default_hogs(24), 23)
+        self.assertEqual(default_hogs(1), 1)
