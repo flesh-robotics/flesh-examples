@@ -189,6 +189,13 @@ jobs:
           echo "$services"
           grep -q add_two_ints <<<"$services"
           grep -q "add_two_ints.AddTwoInts" <<<"$services"
+          grep -q CLIENTS <<<"$services"
+          grep -q CALLS <<<"$services"
+
+          service_info="$(flesh service info add_two_ints --timeout-ms 2000)"
+          echo "$service_info"
+          grep -q "calls=" <<<"$service_info"
+          grep -q "Clients:" <<<"$service_info"
 
           type_out="$(flesh service type add_two_ints --timeout-ms 2000)"
           test "$type_out" = "add_two_ints.AddTwoInts"
