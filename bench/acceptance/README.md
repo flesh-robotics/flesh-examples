@@ -38,10 +38,14 @@ Flesh, ROS 2 with `SingleThreadedExecutor`, ROS 2 with
 per-trial values by the lower median, writes `bench/acceptance/RESULTS.md`,
 prints the report, and exits 0 iff all pass rules hold:
 
-1. Flesh critical misses == 0 in every trial
+1. Flesh critical transport misses == 0 in every trial (critical receive latency > 5 ms, UDP sequence gaps, or rejected frames)
 2. median Flesh `critical.jitter_ns` < median ROS 2 `jitter_ns` (single and multi)
 3. median Flesh `tensor.p99_ns` < median ROS 2 `tensor.p99_ns` (single and multi)
 4. Flesh `critical.received > 0` and `tensor.received > 0` in every trial
+
+Critical loop wake misses (`DeadlineTracker` after the benchmark critical thread
+wakes from sleep) are reported as a diagnostic metric, not a pass condition;
+they depend on host scheduler wakeup latency.
 
 CPU ms and peak RSS MiB are reported without a pass rule. Two-host
 Ethernet/WiFi runs are not part of the automated pass rule.

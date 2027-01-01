@@ -3,7 +3,14 @@ import tempfile
 import unittest
 from pathlib import Path
 
-from run_acceptance import median, jitter, passes, physical_core_count, default_hogs
+from run_acceptance import (
+    median,
+    jitter,
+    passes,
+    physical_core_count,
+    default_hogs,
+    summarize_stack,
+)
 
 class AggregationTests(unittest.TestCase):
     def test_median_uses_lower_median_index(self):
@@ -12,14 +19,35 @@ class AggregationTests(unittest.TestCase):
     def test_jitter_is_max_consecutive_delta(self):
         self.assertEqual(jitter([10, 14, 12, 20]), 8)
         self.assertEqual(jitter([5]), 0)
-    def test_pass_requires_zero_misses_and_better_jitter_and_tensor(self):
-        flesh = {"misses": 0, "jitter": 100, "tensor_p99": 5000}
-        ros_single = {"misses": 4, "jitter": 900, "tensor_p99": 9000}
-        ros_multi = {"misses": 9, "jitter": 1500, "tensor_p99": 12000}
+    def test_pass_requires_zero_transport_misses_and_better_jitter_and_tensor(self):
+        flesh = {"transport_misses": 0, "wake_misses": 99, "jitter": 100, "tensor_p99": 5000}
+        ros_single = {"transport_misses": 0, "jitter": 900, "tensor_p99": 9000}
+        ros_multi = {"transport_misses": 0, "jitter": 1500, "tensor_p99": 12000}
         self.assertTrue(passes(flesh, ros_single, ros_multi))
-        self.assertFalse(passes({**flesh, "misses": 1}, ros_single, ros_multi))
+        self.assertFalse(passes({**flesh, "transport_misses": 1}, ros_single, ros_multi))
         self.assertFalse(passes({**flesh, "jitter": 2000}, ros_single, ros_multi))
         self.assertFalse(passes({**flesh, "tensor_p99": 9999}, ros_single, ros_multi))
+
+    def test_summarize_stack_separates_wake_and_transport_misses(self):
+        def side(misses, delivery, gaps, rejected):
+            critical = {
+                "misses": misses,
+                "delivery_misses": delivery,
+                "udp_gaps": gaps,
+                "rejected": rejected,
+                "transport_misses": delivery + gaps + rejected,
+            }
+            return {
+                "rx": {"json": {"critical": critical}, "cpu_ms": 0, "rss_mib": 0, "wall_s": 1},
+                "tx": {"json": {}, "cpu_ms": 0, "rss_mib": 0, "wall_s": 1},
+            }
+
+        summary = summarize_stack([side(7, 2, 3, 1)])
+        self.assertEqual(summary["crit_wake_misses"], 7)
+        self.assertEqual(summary["crit_delivery_misses"], 2)
+        self.assertEqual(summary["crit_udp_gaps"], 3)
+        self.assertEqual(summary["crit_rejected"], 1)
+        self.assertEqual(summary["crit_transport_misses"], 6)
 
 
 class HogCountTests(unittest.TestCase):

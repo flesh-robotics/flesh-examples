@@ -149,6 +149,7 @@ class BenchNode:
             self.t0_ns = None
             self.cycles = 0
             self.misses = 0
+            self.delivery_misses = 0
             self.max_gap_ns = 0
             self.crit_latencies = []
             self.tensor_latencies = []
@@ -180,7 +181,10 @@ class BenchNode:
     def _on_cmd(self, msg):
         arrival_ns = time.time_ns()
         stamp_ns = stamp_to_ns(msg.header.stamp)
+        lat = arrival_ns - stamp_ns
         with self.lock:
+            if lat > DEADLINE_NS:
+                self.delivery_misses += 1
             self.has_cmd = True
             self.latest_stamp_ns = stamp_ns
             self.latest_arrival_ns = arrival_ns
@@ -251,6 +255,10 @@ class BenchNode:
                 "received": len(crit),
                 "cycles": int(self.cycles),
                 "misses": int(self.misses),
+                "delivery_misses": int(self.delivery_misses),
+                "udp_gaps": 0,
+                "rejected": 0,
+                "transport_misses": int(self.delivery_misses),
                 "jitter_ns": jitter_of(crit),
                 "max_gap_ns": int(self.max_gap_ns),
                 "p50_ns": percentile(crit_sorted_for_pct, 50),
