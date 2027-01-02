@@ -19,7 +19,7 @@ declares a `u64` parameter `n` (default `6`), uses it as the goal `order`, and
 prints feedback plus the final value (`8` by default).
 
 From the repository root (with the core checkout loaded via
-`flesh workspace add ../flesh`):
+`flesh workspace add ../flesh-core`):
 
 ```sh
 flesh build

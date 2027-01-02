@@ -24,11 +24,11 @@ code. Neither program takes its own CLI options.
 ## Build
 
 From the repository root, load the core Flesh and `flesh-msgs` checkouts in
-this terminal first (replace `<path-to-flesh>` and `<path-to-flesh-msgs>` with
-your checkouts):
+this terminal first (replace `<path-to-flesh-core>` and
+`<path-to-flesh-msgs>` with your checkouts):
 
 ```sh
-flesh workspace add <path-to-flesh>
+flesh workspace add <path-to-flesh-core>
 flesh workspace add <path-to-flesh-msgs>
 flesh build                        # all packages
 # or only this example:
@@ -46,7 +46,7 @@ from the launch argument `rate_hz` (default 4):
 
 ```sh
 # from the repository root, with the core flesh and flesh-msgs workspaces loaded
-flesh workspace add <path-to-flesh>
+flesh workspace add <path-to-flesh-core>
 flesh workspace add <path-to-flesh-msgs>
 flesh launch list talker_listener
 flesh launch talker_listener talker_listener

@@ -2,6 +2,10 @@
 
 Basic example nodes (`talker_listener`, `add_two_ints`, and `fibonacci_action`) and the ROS 2 acceptance benchmark for Flesh.
 
+The ecosystem meta-repository `flesh-robotics/flesh` lists all repositories in
+`flesh.repos` and checks out and builds core, tools, messages, and examples
+together with `build_all.sh`.
+
 ## Requirements
 
 - Blood 0.0.28 on `PATH`
@@ -13,13 +17,13 @@ Basic example nodes (`talker_listener`, `add_two_ints`, and `fibonacci_action`) 
   `std_msgs.String`), loaded with `flesh workspace add`
 
 The examples depend on the core `flesh` package and (for `talker_listener`)
-the `std_msgs` package by name; no vendor copy is needed. Check out `flesh`
-and `flesh-msgs` separately (for example as siblings `../flesh` and
-`../flesh-msgs`) and load them into each terminal before building or
-running:
+the `std_msgs` package by name; no vendor copy is needed. Check out
+`flesh-core` and `flesh-msgs` separately (for example as siblings
+`../flesh-core` and `../flesh-msgs`) and load them into each terminal before
+building or running:
 
 ```sh
-flesh workspace add ../flesh
+flesh workspace add ../flesh-core
 flesh workspace add ../flesh-msgs
 ```
 
@@ -34,7 +38,7 @@ From this repository root, with the core and `flesh-msgs` workspaces loaded in
 the same terminal:
 
 ```sh
-flesh workspace add ../flesh
+flesh workspace add ../flesh-core
 flesh workspace add ../flesh-msgs
 flesh build
 ```
@@ -116,10 +120,10 @@ with `flesh workspace add`, and runs `flesh check`, `flesh build`, the
 benchmark unit tests, a benchmark regression smoke check, a live
 `talker_listener` introspection smoke test, a `flesh launch`/`flesh param`
 smoke test (including live `param set`), and an `add_two_ints` service
-client/CLI smoke test. If `flesh`, `flesh-tools` and `flesh-msgs` are
+client/CLI smoke test. If `flesh-core`, `flesh-tools` and `flesh-msgs` are
 public, no token secret is needed. For private dependency repos, set a
 repository secret `FLESH_REPO_TOKEN` in `flesh-examples` with read access to
-`flesh-robotics/flesh`, `flesh-robotics/flesh-tools` and
+`flesh-robotics/flesh-core`, `flesh-robotics/flesh-tools` and
 `flesh-robotics/flesh-msgs`. A fine-grained PAT needs **Repository access**
 to all three repos and **Contents: Read-only** (with its implicit Metadata
 read). The workflow checks access before checkout and reports the exact

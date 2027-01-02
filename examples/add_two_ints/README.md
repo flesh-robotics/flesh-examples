@@ -13,7 +13,7 @@ typed service client.
 Build from this repository root with the core workspace loaded:
 
 ```sh
-flesh workspace add ../flesh
+flesh workspace add ../flesh-core
 flesh build
 ```
 
