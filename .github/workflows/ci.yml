@@ -91,12 +91,12 @@ jobs:
       - name: Smoke test talker/listener and live introspection
         run: |
           FLESH_CONTROL_PORT=17765 FLESH_BULK_PORT=17767 \
-            timeout 20 ./examples/talker_listener/build/listener --count 0 \
+            timeout 20 ./examples/talker_listener/build/listener \
             > "$RUNNER_TEMP/listener.log" 2>&1 &
           listener=$!
           FLESH_CONTROL_PORT=17764 FLESH_BULK_PORT=17766 \
             FLESH_PEERS="127.0.0.1:17765:17767" \
-            timeout 20 ./examples/talker_listener/build/talker --count 0 \
+            timeout 20 ./examples/talker_listener/build/talker \
             > "$RUNNER_TEMP/talker.log" 2>&1 &
           talker=$!
           trap 'kill "$listener" "$talker" 2>/dev/null || true' EXIT

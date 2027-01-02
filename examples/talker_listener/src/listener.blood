@@ -1,10 +1,6 @@
 /// Listener: subscribes to "chatter" and prints each "Hello World: N".
 namespace talker_listener.listener
 
-priv struct ListenerArgs {
-    count: u64,
-}
-
 priv fn print_line(s: str) needs { std.sys.Stdio } {
     let _ = try {
         std.sys.Stdio.write_out(s)?
@@ -13,54 +9,8 @@ priv fn print_line(s: str) needs { std.sys.Stdio } {
     }
 }
 
-priv fn parse_u64_opt(s: str) -> Option<u64> {
-    try {
-        .Some(s.parse_u64()?)
-    } catch {
-        _ => .None,
-    }
-}
-
-priv fn usage() needs { std.sys.Stdio } {
-    print_line("usage: listener [--count N]\n")
-    print_line("  --count N     stop after receiving N messages (default 0 = run until interrupted)\n")
-    print_line("Set ports via FLESH_* env (FLESH_CONTROL_PORT, FLESH_BULK_PORT, FLESH_ROBOT_ID).\n")
-}
-
-priv fn parse_cli(args: Vec<str>) -> Option<ListenerArgs> {
-    let v = args.view_of()
-    let count: u64 = 0u64
-    let i: u64 = 0u64
-    if v.len() > 0u64 && !v[0].starts_with("--") {
-        i = 1u64
-    }
-    while i < v.len() {
-        let flag = v[i]
-        if flag == "--count" && i + 1u64 < v.len() {
-            match parse_u64_opt(v[i + 1u64]) {
-                .Some(x) => {
-                    count = x
-                    i += 2u64
-                }
-                .None => return .None,
-            }
-        } else {
-            return .None
-        }
-    }
-    .Some(ListenerArgs { count })
-}
-
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
     provide { flesh.FleshShm } {
-        let argv = std.os.args()
-        let cfg: ListenerArgs = match parse_cli(argv) {
-            .Some(c) => c,
-            .None => {
-                usage()
-                return 2u8
-            },
-        }
         let node: flesh.Node = try {
             flesh.Node.open("listener")?
         } catch {
@@ -70,10 +20,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             },
         }
         let sub: flesh.Subscriber<talker_listener.HelloMsg> = try {
-            node.subscribe<talker_listener.HelloMsg>(
-                talker_listener.CHATTER_TOPIC,
-                flesh.Lane.BestEffort,
-            )?
+            node.subscribe<talker_listener.HelloMsg>("chatter", flesh.Lane.BestEffort)?
         } catch {
             _ => {
                 node.release()
@@ -92,23 +39,16 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
         }
         defer run.stop()
         print_line("listener: waiting for 'chatter'\n")
-        let received: u64 = 0u64
-        let running: bool = true
-        while running {
+        while true {
             match sub.take() {
                 .Some(msg) => {
-                    received += 1u64
                     print_line("I heard: ${msg.data}\n")
-                    if cfg.count > 0u64 && received >= cfg.count {
-                        running = false
-                    }
-                }
+                },
                 .None => {
                     std.time.sleep(std.time.millis(1))
                 },
             }
         }
-        print_line("listener: received $received message(s)\n")
         0u8
     }
 }

@@ -1,4 +1,0 @@
-/// Topic name shared by the talker and listener.
-namespace talker_listener
-
-pub const CHATTER_TOPIC: str = "chatter";

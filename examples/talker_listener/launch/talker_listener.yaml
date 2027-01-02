@@ -1,14 +1,12 @@
 description: Talker/listener pair with startup parameters
 
 arguments:
-  count: 0
   rate_hz: 4
 
 nodes:
   - name: talker
     package: talker_listener
     executable: talker
-    args: ["--count", "${count}"]
     env:
       FLESH_ROBOT_ID: "1"
       FLESH_CONTROL_PORT: "17464"
@@ -20,7 +18,6 @@ nodes:
   - name: listener
     package: talker_listener
     executable: listener
-    args: ["--count", "${count}"]
     env:
       FLESH_ROBOT_ID: "2"
       FLESH_CONTROL_PORT: "17465"

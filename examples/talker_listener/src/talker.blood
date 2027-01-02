@@ -1,10 +1,6 @@
 /// Talker: publishes "Hello World: N" on the "chatter" topic at rate_hz.
 namespace talker_listener.talker
 
-priv struct TalkerArgs {
-    count: u64,
-}
-
 priv fn print_line(s: str) needs { std.sys.Stdio } {
     let _ = try {
         std.sys.Stdio.write_out(s)?
@@ -13,55 +9,8 @@ priv fn print_line(s: str) needs { std.sys.Stdio } {
     }
 }
 
-priv fn parse_u64_opt(s: str) -> Option<u64> {
-    try {
-        .Some(s.parse_u64()?)
-    } catch {
-        _ => .None,
-    }
-}
-
-priv fn usage() needs { std.sys.Stdio } {
-    print_line("usage: talker [--count N]\n")
-    print_line("  --count N     stop after N messages (default 0 = run until interrupted)\n")
-    print_line("Parameters: rate_hz (u64, default 2)\n")
-    print_line("Set FLESH_PEERS (host:control:bulk) and ports via FLESH_* env to reach a listener.\n")
-}
-
-priv fn parse_cli(args: Vec<str>) -> Option<TalkerArgs> {
-    let v = args.view_of()
-    let count: u64 = 0u64
-    let i: u64 = 0u64
-    if v.len() > 0u64 && !v[0].starts_with("--") {
-        i = 1u64
-    }
-    while i < v.len() {
-        let flag = v[i]
-        if flag == "--count" && i + 1u64 < v.len() {
-            match parse_u64_opt(v[i + 1u64]) {
-                .Some(x) => {
-                    count = x
-                    i += 2u64
-                }
-                .None => return .None,
-            }
-        } else {
-            return .None
-        }
-    }
-    .Some(TalkerArgs { count })
-}
-
 pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Threads, std.sys.Clock, std.sys.Poll, std.sys.Fs } {
     provide { flesh.FleshShm } {
-        let argv = std.os.args()
-        let cfg: TalkerArgs = match parse_cli(argv) {
-            .Some(c) => c,
-            .None => {
-                usage()
-                return 2u8
-            },
-        }
         let node: flesh.Node = try {
             flesh.Node.open("talker")?
         } catch {
@@ -85,10 +34,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             return 1u8
         }
         let pub: flesh.Publisher<talker_listener.HelloMsg> = try {
-            node.advertise<talker_listener.HelloMsg>(
-                talker_listener.CHATTER_TOPIC,
-                flesh.Lane.BestEffort,
-            )?
+            node.advertise<talker_listener.HelloMsg>("chatter", flesh.Lane.BestEffort)?
         } catch {
             _ => {
                 node.release()
@@ -108,8 +54,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
         defer run.stop()
         print_line("talker: publishing 'Hello World: N' on 'chatter'\n")
         let seq: u64 = 0u64
-        let running: bool = true
-        while running {
+        while true {
             seq += 1u64
             let data = "Hello World: $seq"
             print_line("Publishing: '$data'\n")
@@ -120,17 +65,13 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             } catch {
                 _ => false,
             }
-            if cfg.count > 0u64 && seq >= cfg.count {
-                running = false
-            } else {
-                let live_rate = match run.param_u64("rate_hz") {
-                    .Some(v) => v,
-                    .None => rate_hz,
-                }
-                let effective_rate = if live_rate == 0u64 { 1u64 } else { live_rate }
-                let period_ns = 1_000_000_000u64 / effective_rate
-                std.time.sleep(std.time.nanos(period_ns))
+            let live_rate = match run.param_u64("rate_hz") {
+                .Some(v) => v,
+                .None => rate_hz,
             }
+            let effective_rate = if live_rate == 0u64 { 1u64 } else { live_rate }
+            let period_ns = 1_000_000_000u64 / effective_rate
+            std.time.sleep(std.time.nanos(period_ns))
         }
         0u8
     }
