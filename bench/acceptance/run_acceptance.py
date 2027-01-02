@@ -114,6 +114,64 @@ def passes(flesh, ros_single, ros_multi):
     )
 
 
+DEFAULT_REGRESSION_LIMITS = {
+    "max_transport_misses": 0,
+    "min_critical_received": 1,
+    "min_tensor_received": 1,
+    "max_jitter_ns": 100_000_000,
+    "max_tensor_p99_ns": 500_000_000,
+}
+
+
+def regression_failures(rx_json, tx_json, limits=None):
+    """Return human-readable regression failures for one Flesh smoke trial.
+
+    Thresholds are deliberately coarse absolute guardrails for CI; the full
+    ROS 2 comparison still uses the per-trial pass rules in ``passes``.
+    """
+    cfg = dict(DEFAULT_REGRESSION_LIMITS)
+    if limits:
+        cfg.update(limits)
+    failures = []
+    crit = rx_json.get("critical", {}) if isinstance(rx_json, dict) else {}
+    tensor = rx_json.get("tensor", {}) if isinstance(rx_json, dict) else {}
+    tx_crit = tx_json.get("critical", {}) if isinstance(tx_json, dict) else {}
+    tx_tensor = tx_json.get("tensor", {}) if isinstance(tx_json, dict) else {}
+    misses = crit.get("transport_misses", None)
+    if misses is None or misses > cfg["max_transport_misses"]:
+        failures.append(
+            "critical transport_misses %r > %r"
+            % (misses, cfg["max_transport_misses"])
+        )
+    received = crit.get("received", 0)
+    if received < cfg["min_critical_received"]:
+        failures.append(
+            "critical received %r < %r"
+            % (received, cfg["min_critical_received"])
+        )
+    tensor_received = tensor.get("received", 0)
+    if tensor_received < cfg["min_tensor_received"]:
+        failures.append(
+            "tensor received %r < %r"
+            % (tensor_received, cfg["min_tensor_received"])
+        )
+    jitter = crit.get("jitter_ns", None)
+    if jitter is None or jitter > cfg["max_jitter_ns"]:
+        failures.append(
+            "critical jitter_ns %r > %r" % (jitter, cfg["max_jitter_ns"])
+        )
+    tensor_p99 = tensor.get("p99_ns", None)
+    if tensor_p99 is None or tensor_p99 > cfg["max_tensor_p99_ns"]:
+        failures.append(
+            "tensor p99_ns %r > %r" % (tensor_p99, cfg["max_tensor_p99_ns"])
+        )
+    if tx_crit.get("sent", 0) <= 0:
+        failures.append("sender critical sent %r <= 0" % tx_crit.get("sent", 0))
+    if tx_tensor.get("sent", 0) <= 0:
+        failures.append("sender tensor sent %r <= 0" % tx_tensor.get("sent", 0))
+    return failures
+
+
 class Child:
     """A subprocess plus a /proc sampler for CPU time and peak RSS."""
 

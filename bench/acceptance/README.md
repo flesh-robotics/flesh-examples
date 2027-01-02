@@ -20,7 +20,7 @@ Both stacks run the same fixed scenario:
 
 ```sh
 cd bench/acceptance
-python3 -m unittest test_run_acceptance.py      # aggregator unit tests
+python3 -m unittest test_run_acceptance.py      # aggregator + regression unit tests
 python3 run_acceptance.py --trials 30 --seconds 5
 ```
 
@@ -49,6 +49,12 @@ they depend on host scheduler wakeup latency.
 
 CPU ms and peak RSS MiB are reported without a pass rule. Two-host
 Ethernet/WiFi runs are not part of the automated pass rule.
+
+CI additionally runs a short 2-second Flesh-only smoke trial and applies
+`regression_failures` from `run_acceptance.py` (coarse absolute guardrails:
+zero critical transport misses, non-zero critical/tensor receives, critical
+jitter <= 100 ms, tensor p99 <= 500 ms, and non-zero sender counts) so gross
+transport regressions fail before the full acceptance run.
 
 ## Ports
 

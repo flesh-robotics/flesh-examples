@@ -10,6 +10,7 @@ from run_acceptance import (
     physical_core_count,
     default_hogs,
     summarize_stack,
+    regression_failures,
 )
 
 class AggregationTests(unittest.TestCase):
@@ -86,3 +87,50 @@ class HogCountTests(unittest.TestCase):
     def test_default_hogs_leaves_one_physical_core(self):
         self.assertEqual(default_hogs(24), 23)
         self.assertEqual(default_hogs(1), 1)
+
+
+class RegressionCheckTests(unittest.TestCase):
+    def _good(self):
+        rx = {
+            "critical": {
+                "received": 100,
+                "transport_misses": 0,
+                "jitter_ns": 2_000_000,
+            },
+            "tensor": {"received": 10, "p99_ns": 20_000_000},
+        }
+        tx = {
+            "critical": {"sent": 100},
+            "tensor": {"sent": 10},
+        }
+        return rx, tx
+
+    def test_regression_check_passes_healthy_trial(self):
+        rx, tx = self._good()
+        self.assertEqual(regression_failures(rx, tx), [])
+
+    def test_regression_check_reports_metric_regressions(self):
+        rx, tx = self._good()
+        rx["critical"]["transport_misses"] = 2
+        rx["critical"]["jitter_ns"] = 500_000_000
+        rx["tensor"]["p99_ns"] = 2_000_000_000
+        failures = regression_failures(rx, tx)
+        self.assertTrue(any("transport_misses" in f for f in failures))
+        self.assertTrue(any("jitter_ns" in f for f in failures))
+        self.assertTrue(any("tensor p99_ns" in f for f in failures))
+
+    def test_regression_check_rejects_missing_counts_and_accepts_limits(self):
+        rx, tx = self._good()
+        rx["critical"]["received"] = 0
+        rx["tensor"]["received"] = 0
+        tx["critical"]["sent"] = 0
+        failures = regression_failures(rx, tx)
+        self.assertTrue(any("critical received" in f for f in failures))
+        self.assertTrue(any("tensor received" in f for f in failures))
+        self.assertTrue(any("critical sent" in f for f in failures))
+        rx, tx = self._good()
+        rx["critical"]["jitter_ns"] = 150_000_000
+        self.assertTrue(regression_failures(rx, tx))
+        self.assertEqual(
+            regression_failures(rx, tx, {"max_jitter_ns": 200_000_000}), []
+        )

@@ -106,7 +106,8 @@ See each example's README, the core repository's
 
 `.github/workflows/ci.yml` installs Blood 0.0.28, checks out the core `flesh`
 repository and `flesh-tools`, loads the core with `flesh workspace add`, and
-runs `flesh check`, `flesh build`, the benchmark unit tests, a live
+runs `flesh check`, `flesh build`, the benchmark unit tests, a benchmark
+regression smoke check, a live
 `talker_listener` introspection smoke test, a `flesh launch`/`flesh param` smoke test (including live `param set`), and an
 `add_two_ints` service client/CLI smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
 For private dependency repos, set a repository secret `FLESH_REPO_TOKEN` in
