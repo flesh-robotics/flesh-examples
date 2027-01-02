@@ -14,7 +14,7 @@ jobs:
     timeout-minutes: 30
     env:
       # Optional read token for private dependency repos; public repos need none.
-      # Set FLESH_REPO_TOKEN only if flesh or flesh-tools is private.
+      # Set FLESH_REPO_TOKEN only if flesh, flesh-tools or flesh-msgs is private.
       REPO_TOKEN: ${{ secrets.FLESH_REPO_TOKEN || github.token }}
     steps:
       - name: Check out examples
@@ -24,7 +24,7 @@ jobs:
 
       - name: Verify cross-repo token access
         run: |
-          for repo in flesh flesh-tools; do
+          for repo in flesh flesh-tools flesh-msgs; do
             status="$(curl -sS -o /dev/null -w '%{http_code}' \
               -H "Authorization: Bearer ${REPO_TOKEN}" \
               -H "Accept: application/vnd.github+json" \
@@ -35,7 +35,7 @@ jobs:
                 "https://api.github.com/repos/flesh-robotics/${repo}")"
             fi
             if [ "${status}" != "200" ]; then
-              echo "::error::Cannot read flesh-robotics/${repo} (HTTP ${status}). Either make the dependency repos public or set FLESH_REPO_TOKEN to a token with Contents: Read access to both private repositories."
+              echo "::error::Cannot read flesh-robotics/${repo} (HTTP ${status}). Either make the dependency repos public or set FLESH_REPO_TOKEN to a token with Contents: Read access to all private dependency repositories."
               exit 1
             fi
           done
@@ -53,6 +53,13 @@ jobs:
           repository: flesh-robotics/flesh
           token: ${{ env.REPO_TOKEN }}
           path: .ci/flesh
+
+      - name: Check out messages
+        uses: actions/checkout@v4
+        with:
+          repository: flesh-robotics/flesh-msgs
+          token: ${{ env.REPO_TOKEN }}
+          path: .ci/flesh-msgs
 
       - name: Install Clang
         run: |
@@ -77,11 +84,13 @@ jobs:
       - name: Check examples
         run: |
           flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh"
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh-msgs"
           flesh check
 
       - name: Build examples
         run: |
           flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh"
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh-msgs"
           flesh build
 
       - name: Benchmark unit tests
@@ -119,6 +128,9 @@ jobs:
 
       - name: Smoke test talker/listener and live introspection
         run: |
+          set -euo pipefail
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh"
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh-msgs"
           FLESH_CONTROL_PORT=17765 FLESH_BULK_PORT=17767 \
             timeout 20 ./examples/talker_listener/build/listener \
             > "$RUNNER_TEMP/listener.log" 2>&1 &
@@ -144,7 +156,7 @@ jobs:
           topics="$(flesh topic list --timeout-ms 1300)"
           echo "$topics"
           grep -q chatter <<<"$topics"
-          grep -q "talker_listener.HelloMsg" <<<"$topics"
+          grep -q "std_msgs.String" <<<"$topics"
 
           topic_info="$(flesh topic info chatter --timeout-ms 1300)"
           echo "$topic_info"
@@ -158,6 +170,7 @@ jobs:
         run: |
           set -euo pipefail
           flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh" >/dev/null
+          flesh workspace add "$GITHUB_WORKSPACE/.ci/flesh-msgs" >/dev/null
           listed="$(flesh launch list talker_listener)"
           echo "$listed"
           grep -q "talker_listener.yaml" <<<"$listed"

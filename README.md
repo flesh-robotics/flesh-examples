@@ -9,13 +9,18 @@ Basic example nodes (`talker_listener`, `add_two_ints`, and `fibonacci_action`) 
 - The `flesh` CLI from `flesh-tools` installed on `PATH`
 - A separate checkout of the core Flesh repository, loaded with
   `flesh workspace add`
+- A separate checkout of `flesh-msgs` (the `talker_listener` example uses
+  `std_msgs.String`), loaded with `flesh workspace add`
 
-The examples depend on the core `flesh` package by name; no vendor copy is
-needed. Check out `flesh` separately (for example as a sibling `../flesh`)
-and load it into each terminal before building or running:
+The examples depend on the core `flesh` package and (for `talker_listener`)
+the `std_msgs` package by name; no vendor copy is needed. Check out `flesh`
+and `flesh-msgs` separately (for example as siblings `../flesh` and
+`../flesh-msgs`) and load them into each terminal before building or
+running:
 
 ```sh
 flesh workspace add ../flesh
+flesh workspace add ../flesh-msgs
 ```
 
 Loaded workspaces act as underlays: packages in the target workspace win
@@ -25,11 +30,12 @@ active workspace list.
 
 ## Build
 
-From this repository root, with the core workspace loaded in the same
-terminal:
+From this repository root, with the core and `flesh-msgs` workspaces loaded in
+the same terminal:
 
 ```sh
 flesh workspace add ../flesh
+flesh workspace add ../flesh-msgs
 flesh build
 ```
 
@@ -95,8 +101,8 @@ with defaults and can override them from launch `params` or `flesh run
 To launch these from any directory, or keep several workspaces loaded in the
 same terminal, also load this workspace for the current terminal with
 `flesh workspace add .` (commands run from this repository already use the
-current workspace as the target and the active `flesh` workspace as the
-underlay). Each terminal has its own workspace list.
+current workspace as the target and the active `flesh` and `flesh-msgs`
+workspaces as underlays). Each terminal has its own workspace list.
 
 See each example's README, the core repository's
 `docs/USER_GUIDE.md`/`docs/ARCHITECTURE.md`, and the `flesh` CLI reference in
@@ -105,17 +111,19 @@ See each example's README, the core repository's
 ## CI
 
 `.github/workflows/ci.yml` installs Blood 0.0.28, checks out the core `flesh`
-repository and `flesh-tools`, loads the core with `flesh workspace add`, and
-runs `flesh check`, `flesh build`, the benchmark unit tests, a benchmark
-regression smoke check, a live
-`talker_listener` introspection smoke test, a `flesh launch`/`flesh param` smoke test (including live `param set`), and an
-`add_two_ints` service client/CLI smoke test. If `flesh` and `flesh-tools` are public, no token secret is needed.
-For private dependency repos, set a repository secret `FLESH_REPO_TOKEN` in
-`flesh-examples` with read access to both `flesh-robotics/flesh` and
-`flesh-robotics/flesh-tools`. A fine-grained PAT needs **Repository access**
-to both repos and **Contents: Read-only** (with its implicit Metadata read).
-The workflow checks access before checkout and reports the exact repository
-if neither public access nor the token works.
+repository, `flesh-tools` and `flesh-msgs`, loads the underlay workspaces
+with `flesh workspace add`, and runs `flesh check`, `flesh build`, the
+benchmark unit tests, a benchmark regression smoke check, a live
+`talker_listener` introspection smoke test, a `flesh launch`/`flesh param`
+smoke test (including live `param set`), and an `add_two_ints` service
+client/CLI smoke test. If `flesh`, `flesh-tools` and `flesh-msgs` are
+public, no token secret is needed. For private dependency repos, set a
+repository secret `FLESH_REPO_TOKEN` in `flesh-examples` with read access to
+`flesh-robotics/flesh`, `flesh-robotics/flesh-tools` and
+`flesh-robotics/flesh-msgs`. A fine-grained PAT needs **Repository access**
+to all three repos and **Contents: Read-only** (with its implicit Metadata
+read). The workflow checks access before checkout and reports the exact
+repository if neither public access nor the token works.
 
 ## Benchmark
 

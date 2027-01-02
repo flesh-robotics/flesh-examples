@@ -1,5 +1,8 @@
 Package {
     name: "talker_listener"
     src: "."
-    deps: [Dep { name: "flesh", caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true }]
+    deps: [
+        Dep { name: "flesh", caps: [.Clock, .Env, .Fs, .Net, .Scheduler], allow_ffi: true },
+        Dep { name: "std_msgs", caps: [.Clock, .Env, .Fs, .Net, .Scheduler] },
+    ]
 }

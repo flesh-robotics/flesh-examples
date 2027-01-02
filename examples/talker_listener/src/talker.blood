@@ -33,8 +33,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             node.release()
             return 1u8
         }
-        let pub: flesh.Publisher<talker_listener.HelloMsg> = try {
-            node.advertise<talker_listener.HelloMsg>("chatter", flesh.Lane.BestEffort)?
+        let pub: flesh.Publisher<std_msgs.r#String> = try {
+            node.advertise<std_msgs.r#String>("chatter", flesh.Lane.BestEffort)?
         } catch {
             _ => {
                 node.release()
@@ -58,7 +58,7 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
             seq += 1u64
             let data = "Hello World: $seq"
             print_line("Publishing: '$data'\n")
-            let msg = talker_listener.HelloMsg { seq: seq, data: data }
+            let msg = std_msgs.r#String { data: data }
             let _ = try {
                 pub.publish(move msg)?
                 true

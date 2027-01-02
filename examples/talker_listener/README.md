@@ -3,28 +3,33 @@
 A minimal publisher/subscriber pair, the Flesh equivalent of the ROS 2
 `demo_nodes_cpp` talker/listener tutorial.
 
-- **talker**: publishes `HelloMsg { seq, data }` with data `"Hello World: N"`
+- **talker**: publishes `std_msgs.String { data }` with data `"Hello World: N"`
   on topic `chatter` at `rate_hz` (u64 live parameter, default 2 Hz) and
-  prints `Publishing: 'Hello World: N'`. It re-reads the live value each loop,
-  so `flesh param set talker rate_hz 10` changes the publish interval without
-  restarting the node.
+  prints `Publishing: 'Hello World: N'`. The generated Blood type is
+  `std_msgs.r#String` because `String` is a Blood builtin alias. It re-reads
+  the live value each loop, so `flesh param set talker rate_hz 10` changes the
+  publish interval without restarting the node.
 - **listener**: subscribes to `chatter` and prints `I heard: Hello World: N`
   for each message.
 
-The message is defined in `messages/HelloMsg.msg` and compiled by the message
-compiler (`msgc` in `flesh-tools`) into `build/generated/hello_msg.blood` (the
-Flesh CLI `flesh` does this automatically before building). Both programs call
-`flesh.Node.open("talker")` / `flesh.Node.open("listener")`; addresses, ports,
-peers and parameters come from `FLESH_*` environment variables (or the Flesh
-CLI wrapper), not from code. Neither program takes its own CLI options.
+The message comes from the `std_msgs` package in the separate `flesh-msgs`
+repository (`flesh-msgs/std_msgs/messages/String.msg`), not from a local
+message file. `std_msgs` is loaded as a workspace underlay together with the
+core `flesh` package; `flesh build` stages both underlays and generates the
+message code. Both programs call `flesh.Node.open("talker")` /
+`flesh.Node.open("listener")`; addresses, ports, peers and parameters come
+from `FLESH_*` environment variables (or the Flesh CLI wrapper), not from
+code. Neither program takes its own CLI options.
 
 ## Build
 
-From the repository root, load the core Flesh checkout in this terminal first
-(replace `<path-to-flesh>` with your `flesh` repository checkout):
+From the repository root, load the core Flesh and `flesh-msgs` checkouts in
+this terminal first (replace `<path-to-flesh>` and `<path-to-flesh-msgs>` with
+your checkouts):
 
 ```sh
 flesh workspace add <path-to-flesh>
+flesh workspace add <path-to-flesh-msgs>
 flesh build                        # all packages
 # or only this example:
 flesh build examples/talker_listener
@@ -40,8 +45,9 @@ the talker pointed at the listener, and the talker's `rate_hz` parameter set
 from the launch argument `rate_hz` (default 4):
 
 ```sh
-# from the repository root, with the core flesh workspace loaded
+# from the repository root, with the core flesh and flesh-msgs workspaces loaded
 flesh workspace add <path-to-flesh>
+flesh workspace add <path-to-flesh-msgs>
 flesh launch list talker_listener
 flesh launch talker_listener talker_listener
 flesh launch talker_listener talker_listener --arg rate_hz=10
@@ -120,11 +126,12 @@ the return path). `FLESH_PEERS` supports several entries separated by `;`.
 
 | File | Contents |
 | --- | --- |
-| `messages/HelloMsg.msg` | message definition (`u64 seq`, `string data`) |
-| `build/generated/hello_msg.blood` | generated struct + `flesh.Message` impl (ignored, rebuilt) |
 | `launch/talker_listener.yaml` | declarative launch file for both nodes |
 | `src/talker.blood` | publisher program (`talker_listener.talker.main`) |
 | `src/listener.blood` | subscriber program (`talker_listener.listener.main`) |
+
+The message type is `std_msgs.String` from `flesh-msgs` (`std_msgs.r#String`
+in Blood code).
 
 Talker parameter: `rate_hz` (`u64`, default 2). Environment (all optional):
 `FLESH_ROBOT_ID` (default hash of node name), `FLESH_CONTROL_PORT` /

@@ -19,8 +19,8 @@ pub fn main() -> u8 needs { std.sys.Env, std.sys.Stdio, std.sys.Net, std.sys.Thr
                 return 1u8
             },
         }
-        let sub: flesh.Subscriber<talker_listener.HelloMsg> = try {
-            node.subscribe<talker_listener.HelloMsg>("chatter", flesh.Lane.BestEffort)?
+        let sub: flesh.Subscriber<std_msgs.r#String> = try {
+            node.subscribe<std_msgs.r#String>("chatter", flesh.Lane.BestEffort)?
         } catch {
             _ => {
                 node.release()
